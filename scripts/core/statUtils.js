@@ -23,6 +23,7 @@ import { subscribeSafe } from "./eventGuard";
 import { Database } from "../database/Database";
 import { getAffinityBonuses } from "../systems/affinitySystem";
 import { collectGearModifiers, sumGearModifier } from "./gearAffixes";
+import { storeGearRoll } from "./gearRolls";
 
 // Per-player per-tick cache
 const statBonusCache = new Map();
@@ -163,9 +164,19 @@ export function getStatBonuses(player) {
 
   const perks = classId ? (STAT_CONFIG.CLASS.PERKS[classId] ?? {}) : {};
 
-  // v1.6.7: affix จากของที่สวมอยู่ — recompute ตาม source (`slot:typeId`)
+  // v1.7.0: affix จากของที่สวมอยู่ — recompute ตาม source (`slot:typeId`)
   // ทุกครั้ง ไม่เขียนทับ base stat → ถอดของออกค่ากลับมาเท่าเดิมเป๊ะ
-  const gearMods = collectGearModifiers(player);
+  // rarity/c่าที่สุ่มไว้เก็บใน player DP "gearRolls" (source-id เดียวกัน)
+  const gearRolls = Database.get(player, "gearRolls") ?? {};
+  let gearRollsDirty = false;
+  const gearMods = collectGearModifiers(player, {
+    rollStore: gearRolls,
+    onRoll: (source, roll) => {
+      storeGearRoll(gearRolls, source, roll);
+      gearRollsDirty = true;
+    },
+  });
+  if (gearRollsDirty) Database.set(player, "gearRolls", gearRolls);
   const gear = (stat) => sumGearModifier(gearMods, stat);
 
   // Affinity bonuses (from affinitySystem.js)

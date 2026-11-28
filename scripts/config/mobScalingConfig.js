@@ -14,6 +14,8 @@ export const MOB_SCALING_CONFIG = {
   TAG_PREFIX: "rpg_tier_",
   // health_boost 1 amplifier ≈ +4 HP; duration นานพอให้ไม่กระพริบระหว่าง tick
   EFFECT_DURATION_TICKS: 12000,
+  // รีเฟรชก่อน effect หมดอายุเสมอ (10 นาที duration / 5 นาที refresh)
+  EFFECT_REFRESH_TICKS: 6000,
   MAX_AMPLIFIER: 7,
 
   BANDS: [

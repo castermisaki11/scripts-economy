@@ -40,4 +40,26 @@ export const GEAR_AFFIX_CONFIG = {
 
   // สล็อตที่สแกน — เกราะ 4 ช่อง + มือหลัก/มือรอง
   SLOTS: ["Mainhand", "Offhand", "Head", "Chest", "Legs", "Feet"],
+
+  // Rarity + affix rolling (หลัก @rpg: common 60 / uncommon 25 / rare 10 /
+  // epic 4 / legendary 1) — rarity คูณค่าฐานของ tier, อีกชั้นสุ่ม ±15%
+  RARITY: {
+    WEIGHTS: [
+      { id: "common", weight: 60 },
+      { id: "uncommon", weight: 25 },
+      { id: "rare", weight: 10 },
+      { id: "epic", weight: 4 },
+      { id: "legendary", weight: 1 },
+    ],
+    MULTIPLIER: {
+      common: 1,
+      uncommon: 1.15,
+      rare: 1.35,
+      epic: 1.6,
+      legendary: 2,
+    },
+  },
+  ROLL_SPREAD: 0.15,
+  // กัน dynamic property "gearRolls" โตไม่หยุด — เก็บแค่ source ล่าสุด
+  MAX_ROLL_ENTRIES: 64,
 };

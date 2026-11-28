@@ -14,7 +14,10 @@
 import { expToNext, addExp } from "../scripts/core/levelUtils.js";
 import { STAT_CONFIG } from "../scripts/config/statConfig.js";
 import { JOB_CONFIG } from "../scripts/config/jobConfig.js";
-import { collectGearModifiers, sumGearModifier } from "../scripts/core/gearAffixes.js";
+import { AFFINITY_CONFIG } from "../scripts/config/affinityConfig.js";
+import { collectGearModifiers, sumGearModifier, getAffixesForItem } from "../scripts/core/gearAffixes.js";
+import { rollGearAffixes } from "../scripts/core/gearRolls.js";
+import { GEAR_AFFIX_CONFIG } from "../scripts/config/gearAffixConfig.js";
 import { WEAPON_AFFINITY_MAP, ARMOR_AFFINITY_MAP } from "../scripts/data/affinityItems.js";
 
 const MAX_LEVEL = 150;
@@ -49,6 +52,15 @@ const JOB_CHECKPOINTS = [
   [10, 4.8],
   [25, 10.8],
   [MAX_JOB_LEVEL, 41.4],
+];
+// Affinity: gain 1 EXP ต่อ hit พร้อม cooldown 20 ticks → ~60 hit/นาที ต่อ category
+const AFFINITY_XP_PER_MINUTE = 60;
+const AFFINITY_CHECKPOINTS = [
+  [1, 2],
+  [5, 2.5],
+  [10, 3.1],
+  [25, 6.5],
+  [50, 21.8],
 ];
 const TOLERANCE = 0.2; // ±20% ของเป้า
 
@@ -135,6 +147,28 @@ for (let level = 1; level <= MAX_JOB_LEVEL; level++) {
 }
 console.log(`EXP สะสมถึง Job Lv${MAX_JOB_LEVEL}: ${fmt(jobCumulative)}`);
 
+// Affinity — 1 EXP/hit, cap 50, ใช้สูตรเดียวกับ core/affinityUtils.expToNextLevel()
+console.log("\nAffinity pacing (cap 50, สมมติ 60 hit/นาที):");
+console.log("level | EXP ต่อเลเวล | นาที/เลเวล | เป้า | ผล");
+let affinityCumulative = 0;
+for (let level = 1; level <= MAX_JOB_LEVEL; level++) {
+  const need = Math.round(
+    AFFINITY_CONFIG.EXP.BASE * Math.pow(AFFINITY_CONFIG.EXP.GROWTH, level - 1)
+  );
+  affinityCumulative += need;
+  const minutes = need / AFFINITY_XP_PER_MINUTE;
+  const target = interpolateMinutes(AFFINITY_CHECKPOINTS, level);
+  const ok = need > 0 && Math.abs(minutes - target) / target <= TOLERANCE;
+  if (!ok) failures++;
+  if (SHOW_ALL || sampleLevels.has(level)) {
+    console.log(
+      `${String(level).padStart(5)} | ${fmt(need).padStart(12)} | ${minutes.toFixed(1).padStart(10)} | ` +
+        `${target.toFixed(1).padStart(4)} | ${ok ? "OK" : "FAIL"}`
+    );
+  }
+}
+console.log(`EXP สะสมถึง Affinity Lv${MAX_JOB_LEVEL}: ${fmt(affinityCumulative)}`);
+
 // Gear affix — equipping/unequipping ทุก item ต้องคืน derived stats เท่าเดิม
 // และลบตาม source id เท่านั้น (ไม่ลบด้วย value ที่ซ้ำกัน)
 console.log("\nGear affix invariant (source-id):");
@@ -143,6 +177,8 @@ const fakePlayer = (equipment) => ({
     name === "minecraft:equippable" ? { getEquipment: (slot) => equipment[slot] } : null,
 });
 const allGearIds = [...Object.keys(WEAPON_AFFINITY_MAP), ...Object.keys(ARMOR_AFFINITY_MAP)];
+let seed = 1;
+const seededRng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 let gearFailures = 0;
 for (const typeId of allGearIds) {
   const slot = WEAPON_AFFINITY_MAP[typeId] ? "Mainhand" : "Head";
@@ -150,15 +186,28 @@ for (const typeId of allGearIds) {
   const off = collectGearModifiers(fakePlayer({}));
   const sourceOk = on.length > 0 && on.every((m) => m.source === `${slot}:${typeId}` && m.value > 0);
   const restored = on.every((m) => sumGearModifier(off, m.stat) === 0);
-  if (!sourceOk || !restored) {
-    console.error(`  FAIL ${typeId}: sourceOk=${sourceOk} restored=${restored}`);
+
+  // rarity/c่าที่สุ่มต้องอยู่ในตารางและมากกว่า 0 ทุก stat
+  const baseAffixes = getAffixesForItem(typeId);
+  const rolled = rollGearAffixes(typeId, baseAffixes, seededRng);
+  const rarityOk = GEAR_AFFIX_CONFIG.RARITY.WEIGHTS.some((r) => r.id === rolled.rarity);
+  const rollsOk = baseAffixes.every((a) => rolled.rolls[a.stat] > 0);
+
+  if (!sourceOk || !restored || !rarityOk || !rollsOk) {
+    console.error(`  FAIL ${typeId}: source=${sourceOk} restored=${restored} rarity=${rarityOk} rolls=${rollsOk}`);
     gearFailures++;
   }
 }
-// ถอด 1 ชิ้นต้องไม่กระทบอีกชิ้นที่ยังสวมอยู่
+// ถอด 1 ชิ้นต้องไม่กระทบอีกชิ้นที่ยังสวมอยู่ — ใช้ rollStore ร่วมกันเหมือน player DP
 const twoItems = { Mainhand: { typeId: "minecraft:netherite_sword" }, Head: { typeId: "minecraft:netherite_helmet" } };
-const before = collectGearModifiers(fakePlayer(twoItems));
-const after = collectGearModifiers(fakePlayer({ Head: twoItems.Head }));
+const sharedRolls = {};
+const collectWithStore = (equipment) =>
+  collectGearModifiers(fakePlayer(equipment), {
+    rollStore: sharedRolls,
+    onRoll: (source, roll) => { sharedRolls[source] = roll; },
+  });
+const before = collectWithStore(twoItems);
+const after = collectWithStore({ Head: twoItems.Head });
 const untouched = after.every((m) => before.some((b) => b.source === m.source && b.value === m.value));
 if (!untouched || after.some((m) => m.source.startsWith("Mainhand:"))) {
   console.error("  FAIL source removal: ถอดอาวุธกระทบ mod ของเกราะ");
@@ -171,4 +220,4 @@ if (failures > 0) {
   console.error(`\nBALANCE FAIL — ${failures} level(s) นอกเป้า ±${TOLERANCE * 100}%`);
   process.exit(1);
 }
-console.log(`\nBALANCE OK — User 1-${MAX_LEVEL}, Job 1-${MAX_JOB_LEVEL} อยู่ในเป้า ±${TOLERANCE * 100}% · gear source-id ถูกต้อง`);
+console.log(`\nBALANCE OK — User 1-${MAX_LEVEL}, Job/Affinity 1-${MAX_JOB_LEVEL} อยู่ในเป้า ±${TOLERANCE * 100}% · gear source-id + rarity roll ถูกต้อง`);

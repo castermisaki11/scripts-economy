@@ -14,13 +14,15 @@ Git remote: `origin` → `github.com/castermisaki11/scripts-economy`
 npm run version:sync   # sync version: package.json → manifest.json + constants.js
 npm run build          # creates dist/*.mcpack (full + no-admin)
 npm run lint           # โหลดเฉพาะ scripts/*.js ระดับบนสุด (ไม่ recursive — ใช้ mcs check/test แทน)
-npm run balance        # ตรวจ User 1-150 + Job 1-50 + gear affix source-id
+npm run balance        # ตรวจ User 1-150 + Job/Affinity 1-50 + gear rarity/source-id
+npm run test:runtime   # โหลดทุกโมดูล + เทสต์พฤติกรรมด้วย stub @minecraft/server
 ```
 
 ## Level pacing
 - User Level **ไม่มี cap** · `expToNext = floor(BASE_EXP × level^EXPONENT)` = `300 × L` (v1.6.6)
 - เป้าหมาย (สมมติ XP/นาที = `100 + 4×level`): ~3 นาทีที่ Lv1, ~21 ที่ Lv10, ~50 ที่ Lv50, ~60 ที่ Lv100 → เช็คด้วย `npm run balance` (±20%) ทุกครั้งที่แก้ `BASE_EXP`/`EXPONENT`/`mobExpTable.js`/`questConfig.js`
-- Job ถูกจูน v1.6.7 → `180×1.055^(L-1)` cap 50 (~3 นาที Lv1, ~41 ที่ Lv50, รวม ~44k EXP) · affinity ยังใช้ L^1.2 cap 50
+- Job ถูกจูน v1.6.7 → `180×1.055^(L-1)` cap 50 (~3 นาที Lv1, ~41 ที่ Lv50, รวม ~44k EXP)
+- Affinity ถูกจูน v1.7.0 → `120×1.05^(L-1)` cap 50 (~2 นาที Lv1, ~22 ที่ Lv50, รวม ~25k EXP/หมวด) · แก้ใน `affinityUtils.expToNextLevel()` ด้วย
 - `npm run balance` ตรวจทั้ง User/Job ±20% + ทดสอบ equip/unequip ทุก item ว่ากลับมาเท่าเดิมตาม source id
 - เควสจ่าย EXP เลvel ผู้เล่นจาก `reward.exp` (ตาม difficulty) ไม่ใช่ค่าคงที่ 20
 - มอนสเตอร์สเกลตาม **level band ของพื้นที่** (`config/mobScalingConfig.js`) ไม่ตามเลเวลผู้เล่นตรง ๆ — บอสใน `EXP_OVERRIDES` ไม่ถูกสเกล
@@ -261,7 +263,7 @@ Database.set(player, "money", newAmount);
 // อ่าน-แก้-เขียน (atomic)
 Database.update(player, "money", (old) => old + delta);
 ```
-**Key ที่ใช้จริง:** `"money"`, `"rpg:level"`, `"rpg:exp"`, `"rpg:points"`, `"rpg:strAtk"`, `"rpg:class"`, `"buffManagerState"`, `"tpDisabled"`, `"affinity:data"`
+**Key ที่ใช้จริง:** `"money"`, `"rpg:level"`, `"rpg:exp"`, `"rpg:points"`, `"rpg:strAtk"`, `"rpg:class"`, `"buffManagerState"`, `"tpDisabled"`, `"affinity:data"`, `"gearRolls"` (source → rarity/c่าที่สุ่มของของที่สวม)
 **เพิ่ม data ใหม่:** เรียก `Database.set(player, "yourKey", value)` ได้เลย — ไม่ต้องแก้ schema
 
 ## Systems overview

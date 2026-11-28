@@ -4,6 +4,7 @@
 // ใช้กับ entitySpawn ตอนโมดูลโหลด — ไม่ต้องมีคำสั่ง/UI เพิ่ม
 // =========================
 
+import { system } from "@minecraft/server";
 import { subscribeSafe } from "../core/eventGuard";
 import { MOB_SCALING_CONFIG } from "../config/mobScalingConfig";
 import { EXP_OVERRIDES } from "../data/mobExpTable";
@@ -23,9 +24,30 @@ export function getBandForEntity(entity) {
 }
 
 // amplifier ของ health_boost (0-based) จากตัวคูณ — multiplier 1.0 = ไม่มี effect
+// band ที่ถูกสเกล (tier>=2) ต้องได้อย่างน้อย amplifier 1 (เดิม tier2 ค่า 0
+// เลยไม่มี effect เลย แม้ damage ถูกคูณแล้ว)
 function healthAmplifier(multiplier) {
+  if (multiplier <= 1) return 0;
   const raw = Math.round((multiplier - 1) * 4) - 1;
-  return Math.max(0, Math.min(MOB_SCALING_CONFIG.MAX_AMPLIFIER, raw));
+  return Math.max(1, Math.min(MOB_SCALING_CONFIG.MAX_AMPLIFIER, raw));
+}
+
+// เก็บ entity ที่ถูกสเกลไว้เพื่อรีเฟรช effect — ใช้ reference ตรง ๆ (ไม่ต้อง
+// world.getEntity ทุกครั้ง) และลบออกเมื่อ entity ไม่ valid อีกต่อไป
+const scaledMobs = new Map();
+
+function applyHealthEffect(entity, amplifier) {
+  if (amplifier <= 0 || typeof entity?.addEffect !== "function") return;
+  try {
+    // showParticles:false — ได้ stat โดยไม่มีควัน/พาร์ติเคิลโชว์
+    entity.addEffect("health_boost", MOB_SCALING_CONFIG.EFFECT_DURATION_TICKS, {
+      amplifier,
+      showParticles: false,
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -53,19 +75,24 @@ export function scaleMob(entity) {
   }
 
   const amplifier = healthAmplifier(band.multiplier);
-  if (amplifier > 0 && typeof entity.addEffect === "function") {
-    try {
-      // showParticles:false — ได้ stat จาก effect โดยไม่มีควัน/พาร์ติเคิลรบกวน
-      entity.addEffect("health_boost", MOB_SCALING_CONFIG.EFFECT_DURATION_TICKS, {
-        amplifier,
-        showParticles: false,
-      });
-    } catch {
-      // effect ไม่ได้ = ยังสเกล damage อยู่ ไม่ทำให้โมดูลพัง
-    }
+  if (applyHealthEffect(entity, amplifier)) {
+    scaledMobs.set(entity.id, { entity, amplifier });
   }
 
   return band;
+}
+
+// รีเฟรชก่อน effect หมดอายุ — tag ใช้กัน entitySpawn ซ้ำอย่างเดียว
+if (MOB_SCALING_CONFIG.ENABLED) {
+  system.runInterval(() => {
+    for (const [id, record] of scaledMobs) {
+      if (!record.entity?.isValid) {
+        scaledMobs.delete(id);
+        continue;
+      }
+      applyHealthEffect(record.entity, record.amplifier);
+    }
+  }, MOB_SCALING_CONFIG.EFFECT_REFRESH_TICKS);
 }
 
 if (MOB_SCALING_CONFIG.ENABLED) {

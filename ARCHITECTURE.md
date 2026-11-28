@@ -45,7 +45,7 @@
 Minecraft Bedrock **behavior pack** แบบ Script API ล้วน ๆ (ES modules ไม่มี transpile/bundler) ให้เศรษฐกิจครบชุด: เงิน/ธนาคารกลาง ร้านซื้อ-ขาย ตลาดผู้เล่น อาชีพ คลาส/สเตตัส 3 ระบบเลเวล เควส 4 แบบ (Bounty/Daily/Weekly/Chain) + Achievement, บ้าน/วาป, เก็บของอัตโนมัติ, สแกนแร่, ระบบ admin
 
 - **Entry:** `manifest.json` → `scripts/index.js` · dependencies `@minecraft/server 2.9.0`, `@minecraft/server-ui 2.1.0`, `min_engine_version [1,26,40]`, capability `script_eval`
-- **version:** `package.json` → `1.6.9` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
+- **version:** `package.json` → `1.7.0` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
 - **currency:** DP `"money"` ต่อ player + world DP `"bank"` (ภาษีทุกแหล่งเข้าธนาคารกลาง) + scoreboard objective `"prakan_money"` สำหรับ leaderboard
 - **UI:** หนังสือ `minecraft:paper` nameTag `ZEN` + คำสั่ง `prakan:*` 34 คำสั่ง (build no-admin เหลือ 30) · ทุกข้อความผ่าน `t()` locale ภาษาไทย
 - **Build:** `node tools/build-mcpack.mjs` → `dist/*.mcpack` 2 แบบ — full กับ no-admin (ต่างกันแค่ `ADMIN_FEATURES_ENABLED` ถูก rewrite ชั่วคราว)
@@ -72,7 +72,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 - **ลำดับ load-bearing:** `registerCommands` ต้องมาหลัง `mainUi` · ทุกไฟล์คำสั่งต้อง `definePlayerCommand()` ก่อน `installCommands()` เพราะ `installed` guard ทำให้เรียกซ้ำไม่มีผล
 - **startup event:** registry ทำ `registerEnum(name, values)` ทุกตัวก่อน `registerCommand` แล้ว try/catch ต่อคำสั่ง (`[Commands] registered <name>` / `FAILED ...`)
-- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.6.9[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
+- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.7.0[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
 - **subscribeSafe** (`core/eventGuard.js`) ใช้เฉพาะ `world.afterEvents[*]`: ลองชื่อ event ตาม array (เช่น `BLOCK_BREAK_EVENTS = ["playerBlockBreak","playerBreakBlock"]`) แล้ว warn ถ้าไม่มี · `system.beforeEvents.startup` subscribe ตรง ๆ
 - `index.js` import `./database/Init` แล้ว → มี playerSpawn (โหลด) + `beforeEvents.playerLeave` (เซฟก่อนออก) ของชั้น database (ดูข้อ 7)
 ## 3. แผนที่โฟลเดอร์
@@ -82,10 +82,10 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `scripts/index.js` | entry เดียว — side-effect imports + ปิด command feedback |
 | `scripts/config/` | ค่าสมดุล/UI/build flag 14 ไฟล์ (เพิ่ม `mobScalingConfig`, `gearAffixConfig` ใน v1.6.7) |
 | `scripts/data/` | ตารางคงที่ 14 ไฟล์ — 216 item, 11 หมวดร้าน, 14 effect, 3 อาชีพ/60 ตาราง, pool/objective/chain/achievement เควส, mob exp, whitelist, enchant, affinity map |
-| `scripts/core/` | utilities ร่วม 25 ไฟล์ — economy, stat, affinity, buff, event guard, command registry, locale-backed message/confirm, item/time/scoreboard/player/container helpers, cache, worldLoad |
+| `scripts/core/` | utilities ร่วม 27 ไฟล์ — economy, stat, affinity, buff, event guard, command registry, locale-backed message/confirm, item/time/scoreboard/player/container helpers, gear affix + roll, cache, worldLoad |
 | `scripts/database/` | แยกชั้น persistence 5 ไฟล์ — Schema/Cache/Storage/Database/Init (Import เข้า entry ผ่าน `index.js` แล้ว) |
 | `scripts/commands/` | 16 ไฟล์คำสั่ง + `registerCommands.js` (queue/install) |
-| `scripts/systems/` | 19 ระบบหลัก + `systems/quests/` (11 ไฟล์ + UI 5 ไฟล์) |
+| `scripts/systems/` | 20 ระบบหลัก (เพิ่ม `mobScaling`) + `systems/quests/` (11 ไฟล์ + UI 5 ไฟล์) |
 | `scripts/ui/` | framework 3 · components 5 · locale 2 · settings 2 |
 | `scripts/test/validate.js` | validator แบบ ESM (syntax/import/cycle/duplicate export/safeAsync/`getContainerSize`/`getBankBalance`/player lookup) — รันด้วย `node scripts/test/validate.js` หรือ `mcs test` |
 | `tools/` | `bump-version.mjs`, `build-mcpack.mjs`, `balance.mjs` (ตรวจ User/Job pacing + gear source-id) |
@@ -108,7 +108,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `buildConfig.js` | `ADMIN_FEATURES_ENABLED` | `true` ใน repo; build no-admin rewrite เป็น `false` → ไม่ลงทะเบียนคำสั่ง admin + ไม่แจกแท็ก admin |
 | `affinityConfig.js` | `AFFINITY_CONFIG` | `expToNext = floor(100 × level^1.2)` · อาวุธ 6 หมวด / ชุดเกราะ 3 หมวด · passive 9 หมวด × 5 tier (level 5/10/20/30/50) · stat growth 9 หมวด × 5 level (10/20/30/40/50) · anti-farm cooldown 20 ticks, ติด entity เดิม 3/5/8 ครั้ง → ได้ exp 100%/50%/25% |
 
-**เส้นโค้งเลเวล 3 ระบบแยกกัน:** player `floor(300×level)` ไม่ cap · job `round(180×1.055^(level-1))` cap 50 (จูน v1.6.7, รวม ~44k EXP ถึง L50) · affinity `floor(100×level^1.2)` cap 50 — ทั้งสองเส้นแรกตรวจด้วย `npm run balance`
+**เส้นโค้งเลเวล 3 ระบบแยกกัน:** player `floor(300×level)` ไม่ cap · job `round(180×1.055^(level-1))` cap 50 (~44k EXP ถึง L50) · affinity `round(120×1.05^(level-1))` cap 50 (~25k EXP/หมวด, จูน v1.7.0) — ตรวจทั้ง 3 เส้นด้วย `npm run balance`
 
 **ข้อสังเกตจากโค้ดจริง:** `JOB_CONFIG.CHANGE` คอมเมนต์เขียน "24 ชม." แต่ค่าเป็น 2 ชม. (UI แสดง 2 ชม. ตามค่า) · `HOME.SET_HOME_COST` เป็น 1,000 แต่คอมเมนต์ยังบอก "0 = ฟรี" · `HOME.COST_PER_BLOCK` เป็น 5 แต่คอมเมนต์บอก "ตั้งเท่า TELEPORT" (10) · คอมเมนต์ tick ใน `statConfig.js` เขียน "20 วินาที" ทั้งที่ 20 ticks = 1 วินาที, `EXECUTE_DURATION_TICKS: 600` = 30 วินาทีไม่ใช่ 10 · `config/index.js` ไม่ re-export `STAT_CONFIG`, `QUEST_CONFIG`, `AFFINITY_CONFIG`, `OWNER_PLAYER_NAMES`, `ADMIN_FEATURES_ENABLED`, `ACTIONBAR_CATEGORIES`, `ADMIN_TP_*`
 ## 5. Data
@@ -138,7 +138,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 | ไฟล์ | สิ่งที่ให้ |
 |---|---|
-| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.6.9"` |
+| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.7.0"` |
 | `economyUtils.js` | `getMoney/setMoney/changeMoney/addMoney/removeMoney` (DP `"money"`, clamp ≥0) · `depositToBank/withdrawFromBank` (world `"bank"`, ถอนเกิน clamp + warn) · inventory count/remove/add · `getTagPriceMultiplier` (คูณทุก tag ที่ตรง) · leaderboard `getTopMoney/getMoneyRank` (objective `"prakan_money"`) |
 | `statUtils.js` | จุดเดียวของ 20 key `rpg:*` + `STAT_GROUP` + `getStatBonuses()` (รวม affinity) · สูตร `points × perPoint → clamp → ×1.25 ถ้าคลาสถนัด → +perk` · cache ต่อ tick |
 | `affinityUtils.js` | `affinity:data` / `affinity:afk` · `expToNextLevel = floor(100×level^1.2)` cap 50 · กันฟาร์ม 100/50/25% ตามจำนวน hit ซ้ำ · `calculateStatGrowth` / `calculatePassiveBonuses` |
@@ -321,7 +321,8 @@ cd termux/GITHUB/scripts-economy
 npm install --no-bin-links     # ครั้งแรก (archiver 8)
 node tools/bump-version.mjs    # หรือ npm run version:sync
 node tools/build-mcpack.mjs    # หรือ npm run build
-node tools/balance.mjs         # หรือ npm run balance — User 1-150 + Job 1-50 + gear source-id
+node tools/balance.mjs         # หรือ npm run balance — User/Job/Affinity + gear roll
+npm run test:runtime           # stub @minecraft/server — โหลดโมดูล + เทสต์พฤติกรรม
 ```
 
 - `bump-version.mjs`: อ่าน `package.json.version` (source of truth) → validate `x.y.z` → เขียน `manifest.header.version` + ทุก `modules[].version` + regex แก้ `constants.js:ADDON_VERSION` (ทั้ง 3 จุดตรงกันแล้ว)
@@ -332,7 +333,7 @@ node tools/balance.mjs         # หรือ npm run balance — User 1-150 + J
 - `.gitignore`: `*.mcpack`, `dist/`, `node_modules/`, `.DS_Store`
 - **CI** `.github/workflows/build.yml`: trigger push tag `v*` → checkout → setup-node 20 (cache npm) → `npm ci` → `version:sync` → `build` → `softprops/action-gh-release@v2` แนบ `dist/scripts-economy-*.mcpack` + release notes อัตโนมัติ · ไม่ได้ตรวจว่าชื่อ tag ตรงกับ `package.json.version`
 - **กฎ git ของ repo:** ทุก commit ที่ push ต้องมี release tag → `mcs preflight` บังคับให้มี tag `v<version>` (ใช้ `--no-tag` ข้ามได้) · `mcs ship` ทำ preflight+build+verify แต่ไม่ push/tag ให้เอง
-- `npm run lint` โหลดเฉพาะ `scripts/*.js` ระดับบนสุด (ไม่ recursive) — ไม่ครบ 126 ไฟล์; ใช้ `mcs check` / `mcs test` แทน
+- `npm run lint` โหลดเฉพาะ `scripts/*.js` ระดับบนสุด (ไม่ recursive) — ไม่ครบ 127 ไฟล์; ใช้ `mcs check` / `mcs test` แทน
 ## 13. ปัญหาที่พบในโค้ด (ประวัติ — แก้แล้ว ดู 13.5)
 
 > ข้อ 13.1–13.4 เป็นบันทึก "ก่อนแก้" ทั้งหมด — **ห้ามอ่านเป็นสถานะปัจจุบัน** · สถานะตอนนี้ดูข้อ 1, 7 และ 13.5
@@ -420,6 +421,13 @@ node tools/balance.mjs         # หรือ npm run balance — User 1-150 + J
 - **เมนู:** ย้าย "เช็คของผู้เล่น" ไปเป็นปุ่มแรกของเมนู Admin (`ADMIN_MENU_ITEMS` + `AdminUI.invUI`) · ย้ายตลาดผู้เล่นเข้าเมนูการเงิน (`SHOP_MENU_ITEMS`) · รวม TP+บ้านเป็นเมนูใหม่ "การเดินทาง" (`TRAVEL_MENU_ITEMS`, `mainUi.showTravelMenu`, menuGroup `travelMenu`) · ลบ `tp`/`home`/`market`/`checkPlayer` ออกจากเมนูหลัก
 - **Locale:** เพิ่ม 9 key `affinity.weapon.*` / `affinity.armor.*` ที่ `affinityConfig.js` อ้างแต่ไม่มีใน `th.js` (โชว์ raw key) + `transfer.targetOffline`, `main.travel`, `travel.*`, `shop.market`, `menuConfig.group.travelMenu`
 - **ตรวจ:** `mcs check` 0/0 · stub-load `index.js` ผ่าน · ตรวจว่า nameKey/labelKey ทุกตัวใน config/menuToggle มี locale key ตรงกัน
+
+### 13.11 v1.7.0 — effect refresh, Affinity, rarity roll, runtime test
+- **Mob effect:** `mobScalingConfig.EFFECT_REFRESH_TICKS = 6000` (< duration 12000) + `scaledMobs` Map รีเฟรช health_boost ทุก 5 นาที · tier2 ได้ amplifier ขั้นต่ำ 1 (เดิมไม่ได้ effect เลย) · ยัง `showParticles:false`
+- **Affinity:** `100×L^1.2` → `120×1.05^(L-1)` cap 50 (~25k EXP ถึงหมวด) · แก้ `affinityUtils.expToNextLevel()` ให้ใช้ GROWTH · เพิ่มเข้า `npm run balance` 3 เส้นครบ
+- **Loot/rarity:** `gearAffixConfig.js` เพิ่มน้ำหนัก rarity 60/25/10/4/1 + ตัวคูณ 1–2 + ±15% spread · `core/gearRolls.js` สุ่ม rarity/c่าแบบ pure · roll เก็บใน player DP `gearRolls` ตาม source (cap 64 entry) · ของเดิมใส่ซ้ำได้ค่าเดิม
+- **Runtime test:** `tools/runtime-check/{stub,loader,register,run}.mjs` + `npm run test:runtime` — โหลดทุกโมดูลด้วย stub, ตรวจเมนู, locale 123 key, mob scaling, admin enchant (sharpness 5/protection 4/mending 1), gear source-id
+- **ตรวจจริง:** `npm run balance` ผ่าน User 1–150 / Job+Affinity 1–50 / 51 item roll · `npm run test:runtime` 6 กลุ่มผ่าน · `mcs check` 0/0 (127 ไฟล์)
 ## 14. แนวทางเพิ่มฟีเจอร์
 
 - **ไอเทมขาย:** เพิ่มใน `data/items.js` → `RAW_ITEMS` `{sellPrice, category, icon}` (buyPrice คำนวณอัตโนมัติ ×1.4) + ต้องมี category ใน `data/shops.js`

@@ -122,10 +122,11 @@ export function addAffinityExp(player, type, category, expAmount) {
 
 /**
  * expToNextLevel - คำนวณ EXP ที่ต้องใช้ในการเลเวลอัพถัดไป
- * expToNext(level) = floor(BASE * level^EXPONENT)
+ * expToNext(level) = round(BASE * GROWTH^(level-1)) — จูน v1.7.0
  */
 export function expToNextLevel(level) {
-  return Math.floor(AFFINITY_CONFIG.EXP.BASE * Math.pow(level, AFFINITY_CONFIG.EXP.EXPONENT));
+  const lv = Math.max(1, Math.floor(level));
+  return Math.round(AFFINITY_CONFIG.EXP.BASE * Math.pow(AFFINITY_CONFIG.EXP.GROWTH, lv - 1));
 }
 
 /**

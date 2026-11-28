@@ -6,6 +6,7 @@
 
 import { GEAR_AFFIX_CONFIG } from "../config/gearAffixConfig.js";
 import { getAffinityCategory } from "../data/affinityItems.js";
+import { rollGearAffixes } from "./gearRolls.js";
 
 function materialTier(typeId) {
   const name = String(typeId ?? "").replace(/^minecraft:/, "");
@@ -41,18 +42,37 @@ export function getAffixesForItem(typeId) {
 /**
  * สแกน equipment ของผู้เล่น แล้วคืน modifier ทั้งหมดพร้อม source
  * source = `<slot>:<typeId>` → ถอดของชิ้นนั้นออก source หายทันที
+ *
+ * @param {object} player
+ * @param {{rollStore?: object, onRoll?: (source:string, roll:object)=>void}} [options]
+ *   rollStore = player DP "gearRolls" (ถ้าไม่ส่ง = สุ่มชั่วครั้งเดียว ไม่ persist)
  */
-export function collectGearModifiers(player) {
+export function collectGearModifiers(player, options = {}) {
   if (!GEAR_AFFIX_CONFIG.ENABLED || !player?.getComponent) return [];
   const equippable = player.getComponent("minecraft:equippable");
   if (!equippable?.getEquipment) return [];
 
+  const { rollStore = {}, onRoll } = options;
   const mods = [];
   for (const slot of GEAR_AFFIX_CONFIG.SLOTS) {
     const item = equippable.getEquipment(slot);
     if (!item?.typeId) continue;
-    for (const affix of getAffixesForItem(item.typeId)) {
-      mods.push({ ...affix, source: `${slot}:${item.typeId}` });
+
+    const source = `${slot}:${item.typeId}`;
+    const baseAffixes = getAffixesForItem(item.typeId);
+    if (baseAffixes.length === 0) continue;
+
+    // สุ่มครั้งแรกที่เจอ source นี้ แล้ว caller เซฟลง DP — ใส่ของเดิมซ้ำ
+    // ได้ rarity/c่าเดิม (source เดียวกัน) ไม่ต้อง reroll ทุก tick
+    let roll = rollStore[source];
+    if (!roll) {
+      roll = rollGearAffixes(item.typeId, baseAffixes);
+      if (typeof onRoll === "function") onRoll(source, roll);
+    }
+
+    for (const affix of baseAffixes) {
+      const value = roll.rolls?.[affix.stat] ?? affix.value;
+      mods.push({ ...affix, value, source, rarity: roll.rarity });
     }
   }
   return mods;

@@ -21,9 +21,13 @@ export const AFFINITY_CONFIG = {
   // EXP CURVE
   // =========================
   EXP: {
-    BASE: 100,
-    EXPONENT: 1.2,
-    // expToNext(level) = floor(BASE * level^EXPONENT)
+    // v1.7.0: เดิม 100×L^1.2 → Lv50 ต้องการ ~11k EXP ต่อหมวด (ช้าเกิน)
+    // เปลี่ยนเป็นเส้นแบบเดียวกับ Job ที่จูนแล้ว: BASE×GROWTH^(level-1)
+    // สมมติ ~60 hit/นาที (cooldown 1 วิ ต่อ gain) → Lv1 ~2 นาที,
+    // Lv25 ~6.5 นาที, Lv50 ~22 นาทีต่อหนึ่งความเชี่ยวชาญ
+    BASE: 120,
+    GROWTH: 1.05,
+    // expToNext(level) = round(BASE * GROWTH^(level - 1))
   },
 
   // =========================
