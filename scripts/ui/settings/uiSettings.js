@@ -21,6 +21,7 @@ import { showSuccess } from "../../core/messageUtils";
 import { isAdmin } from "../../core/playerUtils";
 import { MAIN_MENU_ITEMS, ACTIONBAR_CATEGORIES, ICONS } from "../../config/uiConfig";
 import { getActionBarSettings, saveActionBarSettings } from "../../core/actionBarSettings";
+import { Database } from "../../database/Database";
 
 // คีย์ Dynamic Property ต่อผู้เล่น (per-entity — ไม่ต้อง register เหมือน
 // world dynamic property, ใช้ player.getDynamicProperty/setDynamicProperty

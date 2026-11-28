@@ -24,14 +24,16 @@ const versionArray = parseVersion(version);
 
 console.log(`version:sync — syncing v${version} [${versionArray}]`);
 
-// 2. อัปเดต manifest.json (header.version เท่านั้น — module versions แยก)
+// 2. อัปเดต manifest.json (header + ทุก module ให้ตรงกัน — เดิม module ค้าง
+//    version เก่า [1,4,43] ทั้งที่ header เป็น 1.6.3)
 const manifestPath = resolve(ROOT, "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
 
 manifest.header.version = versionArray;
+for (const mod of manifest.modules ?? []) mod.version = versionArray;
 
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
-console.log(`  ✓ manifest.json → header.version = [${versionArray}]`);
+console.log(`  ✓ manifest.json → header/modules.version = [${versionArray}]`);
 
 // 3. อัปเดต scripts/core/constants.js (ADDON_VERSION)
 const constantsPath = resolve(ROOT, "scripts/core/constants.js");

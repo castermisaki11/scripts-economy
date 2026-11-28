@@ -5,7 +5,7 @@
 // ADMIN_FEATURES_ENABLED:
 //   true  = เวอร์ชันเต็ม (มีระบบ admin ครบ: เมนู Admin, เช็คผู้เล่น,
 //           ownerSetup แจกแท็ก, ปุ่ม admin ตามระบบ)
-//   false = เวอร์ชัน no-admin ที่ tools/make-variants.mjs rewrite เป็น false
+//   false = เวอร์ชัน no-admin ที่ tools/build-mcpack.mjs rewrite เป็น false
 //           ตอน package .mcpack — isAdmin() คืน false เสมอ คำสั่ง
 //           /prakan:admin, /prakan:checkplayer ไม่ถูกลงทะเบียน และ
 //           ownerSetup ไม่แจกแท็ก "admin" ให้ใครเลย

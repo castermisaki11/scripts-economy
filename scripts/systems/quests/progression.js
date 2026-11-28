@@ -60,16 +60,17 @@ export function payReward(player, reward) {
 
   let totalMoney = money;
 
-  if (exp > 0 && jobBridgeAvailable()) {
-    const jobId = getJobBridge().getCurrentJobId(player);
+  if (exp > 0) {
+    const jobId = getJobBridge()?.getCurrentJobId(player);
     if (jobId) {
       // เลื่อนไป Tick ถัดไป — ดูคอมเมนต์ Re-entrancy guard ด้านบนฟังก์ชันนี้
       system.run(() => {
         getJobBridge()?.applyJobExp(player, jobId, exp);
       });
     } else {
-      // ไม่มีอาชีพให้ลง EXP — แปลงเป็นเงินแทนตาม EXP_TO_MONEY_RATE (ผ่าน
-      // Economy API addMoney() เท่านั้น ไม่แตะ dynamic property เงินตรง ๆ)
+      // ไม่มีอาชีพ (หรือ bridge ยังไม่พร้อม) — แปลง EXP เป็นเงินแทนตาม
+      // EXP_TO_MONEY_RATE เสมอ (เดิม fallback อยู่ในเงื่อนไขผิด ทำให้ exp
+      // หายไปเฉย ๆ ถ้ามี bridge แต่ผู้เล่นยังไม่ได้เลือกอาชีพ)
       const fallbackMoney = Math.round(exp * QUEST_CONFIG.EXP_TO_MONEY_RATE);
       if (fallbackMoney > 0) {
         addMoney(player, fallbackMoney);
@@ -79,10 +80,6 @@ export function payReward(player, reward) {
   }
 
   return totalMoney;
-}
-
-function jobBridgeAvailable() {
-  return Boolean(getJobBridge());
 }
 
 // ใช้กับ Bounty/Daily/Weekly เท่านั้น (การ "ทำเควสสำเร็จ" จริง ๆ) — จ่าย

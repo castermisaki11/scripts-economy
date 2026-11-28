@@ -4,7 +4,7 @@
 // เพิ่มภาษาใหม่ในอนาคต = เพิ่มไฟล์แบบนี้อีกไฟล์ ไม่ต้องแก้ไฟล์เมนูใด ๆ
 // =========================
 
-export default {
+export const th = {
   // ทั่วไป
   "ui.back": "กลับ",
   "ui.close": "ปิด",
@@ -16,6 +16,7 @@ export default {
   "ui.nextPage": "หน้าถัดไป >>",
   "ui.result": "ผลลัพธ์",
   "ui.noPermission": "§cคุณไม่มีสิทธิ์ใช้งานคำสั่งนี้",
+  "ui.errorOccurred": "§cเกิดข้อผิดพลาด กรุณาลองใหม่",
   // commands/core/commandRegistry.js — คำสั่งถูกเรียกจาก console/command block
   "ui.playerOnlyCommand": "คำสั่งนี้ใช้ได้เฉพาะผู้เล่นในเกมเท่านั้น",
   // commands/* ที่เปิดเมนูผ่าน getMainMenu() (mainUi.js) — เมนูหลักยังไม่

@@ -20,6 +20,7 @@
 import { STAT_CONFIG } from "../config/statConfig";
 import { system } from "@minecraft/server";
 import { subscribeSafe } from "./eventGuard";
+import { Database } from "../database/Database";
 import { getAffinityBonuses } from "../systems/affinitySystem";
 
 // Per-player per-tick cache

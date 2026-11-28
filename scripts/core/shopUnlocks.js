@@ -16,6 +16,7 @@
 import { world, system } from "@minecraft/server";
 import { hasItem, itemIdToIndex, indexToItemId } from "../data/items";
 import { subscribeSafe } from "./eventGuard";
+import { Database } from "../database/Database";
 
 const SHOP_UNLOCKS_KEY = "shopUnlocks";
 const WORLD_SHOP_BACKUP_PREFIX = "backup_shop_";

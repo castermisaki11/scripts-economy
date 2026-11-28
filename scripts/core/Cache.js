@@ -1,85 +1,43 @@
-// Persistent flexible cache
-class CacheClass {
-  constructor() {
-    this.map = new Map();
-    this.filePath = `${process.env.HOME}/storage/cache.json`;
-    this._load();
-    // periodic cleanup of expired entries every minute
-    setInterval(() => this._clearExpired(), 60_000);
-  }
+// =========================
+// Cache.js
+// แคชในหน่วยความจำสำหรับราคาสินค้าของร้านค้า — เดิมเป็น CommonJS
+// (require("fs")/module.exports) ซึ่งใช้ไม่ได้เลยภายใต้ "type": "module"
+// ของ repo นี้และบน Bedrock Script API (ไม่มี fs/process) จึง rewritten เป็น
+// ESM + Map ธรรมดา ไม่ persist ลงไฟล์ (ข้อมูลราคาคำนวณใหม่ได้เสมอ)
+// =========================
 
-  _now() { return Date.now(); }
+const store = new Map();
 
-  _load() {
-    try {
-      const data = require('fs').readFileSync(this.filePath, 'utf8');
-      const obj = JSON.parse(data || '{}');
-      for (const [k, v] of Object.entries(obj)) {
-        if (v.expiresAt && v.expiresAt < this._now()) continue;
-        this.map.set(k, { value: v.value, expiresAt: v.expiresAt || null });
-      }
-    } catch (e) {
-      // file may not exist – ignore
-    }
+// อ่านค่าแคช (undefined ถ้าไม่มี/หมดอายุ) พร้อมลบ entry ที่หมดอายุ
+export function get(key) {
+  const entry = store.get(key);
+  if (!entry) return undefined;
+  if (entry.expiresAt && entry.expiresAt <= Date.now()) {
+    store.delete(key);
+    return undefined;
   }
-
-  _save() {
-    const obj = {};
-    for (const [k, entry] of this.map.entries()) {
-      if (entry.expiresAt && entry.expiresAt < this._now()) continue;
-      obj[k] = { value: entry.value, expiresAt: entry.expiresAt };
-    }
-    try {
-      require('fs').writeFileSync(this.filePath, JSON.stringify(obj, null, 2), 'utf8');
-    } catch (e) {
-      // ignore write errors
-    }
-  }
-
-  _clearExpired() {
-    const now = this._now();
-    let changed = false;
-    for (const [k, entry] of this.map.entries()) {
-      if (entry.expiresAt && entry.expiresAt <= now) {
-        this.map.delete(k);
-        changed = true;
-      }
-    }
-    if (changed) this._save();
-  }
-
-  set(key, value, ttlMs) {
-    const expiresAt = ttlMs ? this._now() + ttlMs : null;
-    this.map.set(key, { value, expiresAt });
-    this._save();
-  }
-
-  get(key) {
-    const entry = this.map.get(key);
-    if (!entry) return undefined;
-    if (entry.expiresAt && entry.expiresAt <= this._now()) {
-      this.map.delete(key);
-      this._save();
-      return undefined;
-    }
-    return entry.value;
-  }
-
-  has(key) {
-    return this.get(key) !== undefined;
-  }
-
-  delete(key) {
-    const existed = this.map.delete(key);
-    if (existed) this._save();
-    return existed;
-  }
-
-  clear() {
-    this.map.clear();
-    this._save();
-  }
+  return entry.value;
 }
 
-// Export a singleton instance
-module.exports = new CacheClass();
+// เขียนแคช พร้อม TTL (มิลลิวินาที) —— ไม่ระบุ expiresAt = ค้างจนกลับมา reset
+export function set(key, value, ttlMs) {
+  store.set(key, {
+    value,
+    expiresAt: ttlMs ? Date.now() + ttlMs : null,
+  });
+}
+
+export function has(key) {
+  return get(key) !== undefined;
+}
+
+export function del(key) {
+  return store.delete(key);
+}
+
+export function clear() {
+  store.clear();
+}
+
+// named export รูปแบบ object เข้ากันได้กับโค้ดเดิมที่ใช้ `Cache.get()/Cache.set()`
+export const Cache = { get, set, has, delete: del, clear };

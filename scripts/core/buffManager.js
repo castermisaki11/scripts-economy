@@ -71,6 +71,7 @@
 
 import { world, system } from "@minecraft/server";
 import { TICKS_PER_SECOND } from "./constants";
+import { Database } from "../database/Database";
 
 /** รอบ reconcile (ตรวจ source ที่หมดอายุแล้วคำนวณยอดรวมใหม่) — ใช้เฉพาะ
  *  ไฟล์นี้ไฟล์เดียว จึงไม่ย้ายไป constants.js (ดูเหตุผลใน constants.js) */

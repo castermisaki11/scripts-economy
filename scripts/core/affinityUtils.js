@@ -15,6 +15,7 @@
 // ================================================
 
 import { AFFINITY_CONFIG } from "../config/affinityConfig";
+import { Database } from "../database/Database";
 
 const DATA_KEY = "affinity:data";
 const AFK_KEY = "affinity:afk";
@@ -97,7 +98,9 @@ export function addAffinityExp(player, type, category, expAmount) {
   if (!data[type][category]) data[type][category] = { level: 1, exp: 0 };
 
   const entry = data[type][category];
-  const expToNext = expToNextLevel(entry.level);
+  // ต้องเป็น let — ด้านล่างอัปเดต expToNext ทุกครั้งที่เลเวลอัพ (เดิมเป็น
+  // const แล้ว assign ใหม่ → TypeError ทันทีที่ขึ้นมากกว่า 1 เลเวล)
+  let expToNext = expToNextLevel(entry.level);
   entry.exp += expAmount;
 
   let leveledUp = false;

@@ -148,7 +148,7 @@ export const STAT_CONFIG = {
   VIT_REGEN: {
     HEALTH_PER_POINT: 0.25,            // HP/2s ต่อแต้ม (nerf v1.4.20: 1 → 0.25, ลด 75%)
     MAX_PERCENT: 2,                    // เพดาน (2 แต้ม)
-    REGEN_CHECK_INTERVAL_TICKS: 20,     // refresh ทุก 20 วินาที
+    REGEN_CHECK_INTERVAL_TICKS: 20,     // refresh ทุก 20 ticks (~1 วินาทีที่ 20 TPS)
     REGEN_DURATION_TICKS: 12000        // buff duration 10 นาที
   },
 
@@ -158,7 +158,7 @@ export const STAT_CONFIG = {
   AGI_JUMP: {
     JUMP_BOOST_PER_POINT: 0.125,        // amplifier/point (nerf v1.4.20: 0.5 → 0.125, ลด 75%)
     MAX_PERCENT: 5,                    // เพดาน = amplifier 5 = +2.5 บล็อก
-    JUMP_CHECK_INTERVAL_TICKS: 20,      // refresh ทุก 20 วินาที
+    JUMP_CHECK_INTERVAL_TICKS: 20,      // refresh ทุก 20 ticks (~1 วินาทีที่ 20 TPS)
     JUMP_DURATION_TICKS: 12000          // buff duration 10 นาที
   },
 
@@ -171,7 +171,7 @@ export const STAT_CONFIG = {
     MAX_PERCENT: 30,                   // เพดาน (30 แต้ม)
     EXECUTE_THRESHOLD: 0.3,            // HP threshold = 30%
     EXECUTE_AMPLIFIER_DIVISOR: 2,       // points / 2 = amplifier level (จำนวนเต็ม)
-    EXECUTE_CHECK_INTERVAL_TICKS: 20,   // เช็ค HP ทุก 20 วินาที
+    EXECUTE_CHECK_INTERVAL_TICKS: 20,   // เช็ค HP ทุก 20 ticks (~1 วินาทีที่ 20 TPS)
     EXECUTE_DURATION_TICKS: 600        // buff duration 10 วินาที (refresh ทุก 1 วิ)
   },
 

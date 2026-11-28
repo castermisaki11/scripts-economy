@@ -1,12 +1,27 @@
-// validate.js – static analysis for the scripts-economy codebase
-// Run with: node scripts/test/validate.js
-// Exit code 0 = all checks passed, 1 = failures
+// =========================
+// validate.js — static analysis สำหรับ scripts-economy
+// รันด้วย: node scripts/test/validate.js  (หรือ `bash termux/Tools/mcs/mcs test .`)
+// exit 0 = ผ่านทั้งหมด · exit 1 = มีปัญหา
+//
+// เป็น ES module ตาม "type": "module" ใน package.json — ห้ามใช้ CommonJS
+// (คำว่า require ตามด้วยวงเล็บใน comment ก็ทำให้ mcs check เข้าใจผิดได้)
+// =========================
 
-const fs = require('fs');
-const path = require('path');
-const { execSync } = require('child_process');
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(__dirname, '..'); // scripts directory
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."); // scripts directory
+
+// ตัด comment ออกก่อนหา import — ตัวอย่าง import ใน comment ทำให้ validator
+// คิดว่าเป็น self-import ได้ (เคยเกิดกับ config/index.js, data/index.js,
+// core/lastAttackerTracker.js แล้วรายงาน cycle ผิด ๆ 3 รอบ)
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1 ");
+}
 
 function walk(dir) {
   let results = [];
@@ -14,21 +29,21 @@ function walk(dir) {
   list.forEach((file) => {
     const full = path.join(dir, file);
     const stat = fs.statSync(full);
-    if (stat && stat.isDirectory()) results = results.concat(walk(full));
-    else if (full.endsWith('.js')) results.push(full);
+    if (stat.isDirectory()) results = results.concat(walk(full));
+    else if (full.endsWith(".js")) results.push(full);
   });
   return results;
 }
 
-function readFile(fp) {
-  return fs.readFileSync(fp, 'utf8');
+function readSource(fp) {
+  return stripComments(fs.readFileSync(fp, "utf8"));
 }
 
 function checkSyntax(files) {
   const fail = [];
   files.forEach((fp) => {
     try {
-      execSync(`node -c "${fp}"`, { stdio: 'ignore' });
+      execFileSync(process.execPath, ["--check", fp], { stdio: "ignore" });
     } catch (e) {
       fail.push({ file: fp, error: e.message });
     }
@@ -36,14 +51,26 @@ function checkSyntax(files) {
   return { pass: files.length - fail.length, fail };
 }
 
+// หา import จริง ๆ (ไม่นับ comment) — รองรับทั้ง import ... from และ
+// export ... from (re-export ก็เป็น dependency เหมือนกัน)
+function findDependencies(source) {
+  const deps = [];
+  const re = /(?:import|export)\s+[^;]*?from\s+['"]([^'"]+)['"]/g;
+  let m;
+  while ((m = re.exec(source)) !== null) deps.push(m[1]);
+  return deps;
+}
+
 function resolveImport(spec, fromDir) {
-  if (spec.startsWith('@') || spec.startsWith('minecraft')) return { external: true };
+  // @minecraft/* เป็น external ของ Sandbox, node:* เป็น builtin ของ validator
+  if (spec.startsWith("@") || spec.startsWith("minecraft") || spec.startsWith("node:")) {
+    return { external: true };
+  }
   let rel = spec;
-  if (!rel.endsWith('.js')) rel += '.js';
+  if (!rel.endsWith(".js")) rel += ".js";
   const candidate = path.resolve(fromDir, rel);
   if (fs.existsSync(candidate)) return { path: candidate, exists: true };
-  // try index.js in directory
-  const idx = path.resolve(fromDir, spec, 'index.js');
+  const idx = path.resolve(fromDir, spec, "index.js");
   if (fs.existsSync(idx)) return { path: idx, exists: true };
   return { path: candidate, exists: false };
 }
@@ -51,11 +78,8 @@ function resolveImport(spec, fromDir) {
 function checkImports(files) {
   const fail = [];
   files.forEach((fp) => {
-    const content = readFile(fp);
-    const importRegex = /import\s+[^;]*?from\s+['"]([^'"]+)['"]/g;
-    let m;
-    while ((m = importRegex.exec(content)) !== null) {
-      const spec = m[1];
+    const source = readSource(fp);
+    for (const spec of findDependencies(source)) {
       const resolved = resolveImport(spec, path.dirname(fp));
       if (!resolved.external && !resolved.exists) {
         fail.push({ file: fp, spec, resolved: resolved.path });
@@ -68,14 +92,23 @@ function checkImports(files) {
 function checkDuplicateExports(files) {
   const fail = [];
   const exportRegex = /export\s+(?:function|const|let|var|class)\s+(\w+)/g;
+  // รวม `export { foo }` / `export { foo as bar }` ด้วย — เคยมีกรณี
+  // ประกาศ `export function addLog` ซ้ำกับ `export { addLog }` ที่ท้ายไฟล์
+  const exportListRegex = /export\s*\{([^}]*)\}/g;
   files.forEach((fp) => {
-    const content = readFile(fp);
+    const source = readSource(fp);
     const names = {};
-    let m;
-    while ((m = exportRegex.exec(content)) !== null) {
-      const name = m[1];
+    const add = (name) => {
       if (names[name]) fail.push({ file: fp, name });
       names[name] = true;
+    };
+    let m;
+    while ((m = exportRegex.exec(source)) !== null) add(m[1]);
+    while ((m = exportListRegex.exec(source)) !== null) {
+      m[1].split(",").forEach((part) => {
+        const name = part.trim().split(/\s+as\s+/).pop().trim();
+        if (/^\w+$/.test(name)) add(name);
+      });
     }
   });
   return { fail };
@@ -85,22 +118,19 @@ function buildImportGraph(files) {
   const graph = {};
   files.forEach((fp) => {
     graph[fp] = [];
-    const content = readFile(fp);
-    const importRegex = /import\s+[^;]*?from\s+['"]([^'"]+)['"]/g;
-    let m;
-    while ((m = importRegex.exec(content)) !== null) {
-      const spec = m[1];
+    const source = readSource(fp);
+    for (const spec of findDependencies(source)) {
       const resolved = resolveImport(spec, path.dirname(fp));
-      if (!resolved.external && resolved.exists) {
-        graph[fp].push(resolved.path);
-      }
+      if (!resolved.external && resolved.exists) graph[fp].push(resolved.path);
     }
   });
   return graph;
 }
 
 function detectCycles(graph) {
-  const WHITE = 0, GRAY = 1, BLACK = 2;
+  const WHITE = 0;
+  const GRAY = 1;
+  const BLACK = 2;
   const color = {};
   const cycles = [];
   Object.keys(graph).forEach((k) => (color[k] = WHITE));
@@ -127,11 +157,11 @@ function detectCycles(graph) {
 function checkSafeAsyncImport(files) {
   const fail = [];
   files.forEach((fp) => {
-    if (fp.endsWith('asyncUtils.js')) return; // definition file
-    const content = readFile(fp);
-    if (!/safeAsync\s*\(/.test(content)) return; // no usage
-    const hasImport = /import\s+\{[^}]*safeAsync[^}]*\}\s+from\s+['"][^'"]+['"]/.test(content);
-    if (!hasImport) fail.push({ file: fp, reason: 'uses safeAsync but no import' });
+    if (fp.endsWith("asyncUtils.js")) return;
+    const source = readSource(fp);
+    if (!/safeAsync\s*\(/.test(source)) return;
+    const hasImport = /import\s*\{[^}]*safeAsync[^}]*\}\s+from\s+['"][^'"]+['"]/.test(source);
+    if (!hasImport) fail.push({ file: fp, reason: "uses safeAsync but no import" });
   });
   return { fail };
 }
@@ -139,23 +169,20 @@ function checkSafeAsyncImport(files) {
 function checkGetContainerSize(files) {
   const callSites = [];
   files.forEach((fp) => {
-    const content = readFile(fp);
-    if (/getContainerSize\s*\(/.test(content)) callSites.push(fp);
+    if (fp.endsWith("validate.js")) return; // ไม่นับโค้ดใน validator เอง
+    if (/getContainerSize\s*\(/.test(readSource(fp))) callSites.push(fp);
   });
-  // definition
-  const defFiles = files.filter((fp) => /function\s+getContainerSize/.test(readFile(fp)));
-  const defined = defFiles.length > 0;
-  return { defined, callSites, defFiles };
+  const defFiles = files.filter((fp) => /function\s+getContainerSize/.test(readSource(fp)));
+  return { defined: defFiles.length > 0, callSites, defFiles };
 }
 
 function checkBankBalance(files) {
-  const econFile = files.find((fp) => fp.endsWith('economyUtils.js'));
-  const econContent = readFile(econFile);
-  const exported = /export\s+function\s+getBankBalance/.test(econContent);
+  const econFile = files.find((fp) => fp.endsWith("economyUtils.js"));
+  const econSource = readSource(econFile);
+  const exported = /export\s+function\s+getBankBalance/.test(econSource);
   const importers = [];
   files.forEach((fp) => {
-    const content = readFile(fp);
-    if (/import\s+\{[^}]*getBankBalance[^}]*\}\s+from\s+['"][^'"]+economyUtils['"]/ .test(content)) {
+    if (/import\s*\{[^}]*getBankBalance[^}]*\}\s+from\s+['"][^'"]+economyUtils['"]/.test(readSource(fp))) {
       importers.push(fp);
     }
   });
@@ -163,11 +190,17 @@ function checkBankBalance(files) {
 }
 
 function checkPlayerLookup(files) {
-  const file = files.find((fp) => fp.endsWith('playerUtils.js'));
-  const content = readFile(file);
-  const required = ['findOnlinePlayerById', 'findOnlinePlayerByName', 'findOnlinePlayerByIdOrName'];
-  const missing = required.filter((name) => !new RegExp(`export\s+function\s+${name}\b`).test(content));
+  const file = files.find((fp) => fp.endsWith("playerUtils.js"));
+  const source = readSource(file);
+  const required = ["findOnlinePlayerById", "findOnlinePlayerByName", "findOnlinePlayerByIdOrName"];
+  // ใช้ string concatenation + \\b — ถ้าเขียน \b ใน template literal จะกลายเป็น
+  // backspace ทำให้ regex ไม่ match เลย (bug เดิมของ validator)
+  const missing = required.filter((name) => !new RegExp("export\\s+function\\s+" + name + "\\b").test(source));
   return { file, missing };
+}
+
+function rel(fp) {
+  return path.relative(ROOT, fp);
 }
 
 function main() {
@@ -178,41 +211,48 @@ function main() {
   results.syntax = checkSyntax(files);
   results.imports = checkImports(files);
   results.duplicates = checkDuplicateExports(files);
-  const graph = buildImportGraph(files);
-  const cycles = detectCycles(graph);
-  results.cycles = { cycles };
+  results.cycles = { cycles: detectCycles(buildImportGraph(files)) };
   results.safeAsyncImport = checkSafeAsyncImport(files);
   results.containerSize = checkGetContainerSize(files);
   results.bankBalance = checkBankBalance(files);
   results.playerLookup = checkPlayerLookup(files);
 
   let totalFails = 0;
-  // Report
-  console.log('\n=== Report ===');
+  console.log("\n=== Report ===");
   console.log(`[1] Syntax validation: ${results.syntax.fail.length} failures`);
+  results.syntax.fail.forEach((f) => console.log(`    ${rel(f.file)}: ${f.error.split("\n")[0]}`));
   totalFails += results.syntax.fail.length;
   console.log(`[2] Import resolution: ${results.imports.fail.length} failures`);
+  results.imports.fail.forEach((f) => console.log(`    ${rel(f.file)} -> ${f.spec}`));
   totalFails += results.imports.fail.length;
   console.log(`[3] Duplicate exports: ${results.duplicates.fail.length} failures`);
+  results.duplicates.fail.forEach((f) => console.log(`    ${rel(f.file)}: ${f.name}`));
   totalFails += results.duplicates.fail.length;
   console.log(`[4] Circular imports: ${results.cycles.cycles.length} cycles`);
+  results.cycles.cycles.forEach((c) => console.log(`    ${c.map(rel).join(" -> ")}`));
   totalFails += results.cycles.cycles.length;
   console.log(`[5] safeAsync missing import: ${results.safeAsyncImport.fail.length} failures`);
+  results.safeAsyncImport.fail.forEach((f) => console.log(`    ${rel(f.file)}`));
   totalFails += results.safeAsyncImport.fail.length;
-  console.log(`[6] getContainerSize defined: ${results.containerSize.defined ? 'YES' : 'NO'}`);
-  if (!results.containerSize.defined) totalFails++;
-  console.log(`[7] getBankBalance exported: ${results.bankBalance.exported ? 'YES' : 'NO'}`);
+  console.log(`[6] getContainerSize defined: ${results.containerSize.defined ? "YES" : "NO"}`);
+  if (!results.containerSize.defined) {
+    console.log(`    called by: ${results.containerSize.callSites.map(rel).join(", ")}`);
+    totalFails++;
+  }
+  console.log(`[7] getBankBalance exported: ${results.bankBalance.exported ? "YES" : "NO"}`);
   if (!results.bankBalance.exported) totalFails++;
   console.log(`[8] player lookup exports missing: ${results.playerLookup.missing.length}`);
-  if (results.playerLookup.missing.length) totalFails++;
+  if (results.playerLookup.missing.length) {
+    console.log(`    ${results.playerLookup.missing.join(", ")}`);
+    totalFails++;
+  }
 
   if (totalFails === 0) {
-    console.log('\nALL CHECKS PASSED');
+    console.log("\nALL CHECKS PASSED");
     process.exit(0);
-  } else {
-    console.log('\nFAILURES DETECTED');
-    process.exit(1);
   }
+  console.log("\nFAILURES DETECTED");
+  process.exit(1);
 }
 
 main();

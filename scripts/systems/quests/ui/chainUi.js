@@ -32,6 +32,7 @@ import { CHAIN_FAIL_REASON, startChain, abandonChain } from "../chains";
 import { readQuestData } from "../storage";
 import { questTargetName, formatQuestReward } from "../display";
 import { questTypeIcon } from "./slotUi";
+import { safeAsync } from "../../../core/asyncUtils";
 
 /* =========================
    CHAIN STATE HELPERS

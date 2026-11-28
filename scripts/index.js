@@ -1,3 +1,4 @@
+import "./database/Init";
 import "./core/buffManager";
 import "./ui/components/mainUi";
 import "./systems/autoCollect";

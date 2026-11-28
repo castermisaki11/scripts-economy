@@ -5,7 +5,7 @@ Git remote: `origin` → `github.com/castermisaki11/scripts-economy`
 
 ## Version management
 - **Single source of truth**: `package.json` → `"version": "x.y.z"`
-- Sync to 2 files: `manifest.json` (`header.version`) + `scripts/core/constants.js` (`ADDON_VERSION`)
+- Sync to 2 files: `manifest.json` (`header.version` + ทุก `modules[].version`) + `scripts/core/constants.js` (`ADDON_VERSION`)
 - **Always** run `npm run version:sync` after changing version in `package.json`
 - Never edit `manifest.json` or `constants.js` version manually
 
@@ -70,7 +70,7 @@ git push && git push --tags
 scripts/
   index.js                    # Entry point — imports all systems
   config/                     # Centralized config (economyConfig, shopConfig, etc.)
-  core/                       # Shared utils (economyUtils, playerUtils, constants, etc.)
+  core/                       # Shared utils (economyUtils, playerUtils, containerUtils, constants, etc.)
   commands/                   # prakan: custom commands
   data/                       # Static data (shops, jobs, quests, items)
   database/                   # Persistence layer (Database, Storage, Cache)

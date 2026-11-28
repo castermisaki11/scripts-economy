@@ -25,28 +25,46 @@ import { showConfirm, showIconConfirm } from "../../core/confirmDialog";
 import { NavigationManager } from "../framework/NavigationManager";
 import { t } from "../locale/index";
 import { searchItems, getMarketSearchSource } from "../framework/SearchService";
-import { getMoney, changeMoney } from "../../core/economyUtils";
+import { getMoney, changeMoney, getBankBalance, withdrawFromBank } from "../../core/economyUtils";
 import { showSuccess, showError, showInfo } from "../../core/messageUtils";
 import { isAdmin } from "../../core/playerUtils";
 import { giveItems, getInventoryContainer, getGenericItemIcon } from "../../core/itemUtils";
 import { addLog } from "../../systems/economy";
 import { nowMs } from "../../core/timeUtils";
 import { ICONS } from "../../config/uiConfig";
+// ตลาด (TAX_RATE/getMarket/ฯลฯ) อยู่ใน systems/playerMarket.js — เดิม import
+// ผิดจาก core/economyUtils ทำให้ทั้งไฟล์พังตอนโหลดโมดูล
 import {
-    TAX_RATE, MAX_MARKET_LISTINGS, MAX_LISTING_PRICE, MAX_DESCRIPTION_LENGTH,
-    MAX_WATCHLIST_ITEMS, LISTING_EXPIRE_DAYS, SORT_MODES,
-    getMarket, saveMarket,
-    getPendingMoney, addPendingMoney, clearPendingMoney,
-    getPendingItems,
-    getBankBalance, depositToBank, withdrawFromBank,
-    getWatchlist, saveWatchlist, getWatchAlerts, saveWatchAlerts,
-    playSound, sortListings, notifySellerOfSale, notifyWatchers,
-    serializeItemStack, rebuildItemFromListing,
-    pruneExpiredListings, claimPendingItemsLogic,
-    findOnlinePlayerById, findOnlinePlayerByName, findOnlinePlayerByIdOrName,
-    addPendingQuestMarketSale
-} from "../../core/economyUtils";
+  TAX_RATE,
+  MAX_MARKET_LISTINGS,
+  MAX_LISTING_PRICE,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_WATCHLIST_ITEMS,
+  LISTING_EXPIRE_DAYS,
+  SORT_MODES,
+  getMarket,
+  saveMarket,
+  getPendingMoney,
+  addPendingMoney,
+  clearPendingMoney,
+  getPendingItems,
+  getWatchlist,
+  saveWatchlist,
+  getWatchAlerts,
+  saveWatchAlerts,
+  addBankBalance,
+  playSound,
+  sortListings,
+  notifySellerOfSale,
+  notifyWatchers,
+  serializeItemStack,
+  rebuildItemFromListing,
+  pruneExpiredListings,
+  claimPendingItemsLogic,
+  addPendingQuestMarketSale,
+} from "../../systems/playerMarket";
 import { findOnlinePlayerById, findOnlinePlayerByName, findOnlinePlayerByIdOrName } from "../../core/playerUtils";
+import { safeAsync } from "../../core/asyncUtils";
 // Phase 3B: แจ้งระบบเควส (systems/quests/reportApi.js) ตอนของขายออกในตลาด
 // ผู้เล่นสำเร็จ — เหมือน reportItemSold()/reportItemBought() ที่
 // shopSystem.js เรียกใช้งานอยู่แล้ว ไม่มี Circular Import (questSystem.js
@@ -344,7 +362,9 @@ export const adminBankUI = safeAsync(async (player) => {
                 return createResultMessage(player, { type: "warning", messageKey: "market.adminBankEmpty" });
             }
             changeMoney(player, bankTotal);
-            clearBankBalance();
+            // ถอนตามจำนวนที่จ่ายจริง — clearBankBalance() เดิมถอนทั้งธนาคาร
+            // (ถ้ามีเงินจากภาษีโอน/ร้านค้าค้างอยู่ด้วยจะหายไปหมด)
+            withdrawFromBank(bankTotal);
             addLog({
                 type: "shop_bank_withdraw",
                 admin: player.name,

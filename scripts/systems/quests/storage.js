@@ -12,6 +12,7 @@
 
 import { world } from "@minecraft/server";
 import { isValidChainId } from "../../data/questChains";
+import { Database } from "../../database/Database";
 
 export const QUEST_DYNAMIC_PROPERTY_KEY = "questData";
 const WORLD_QUEST_BACKUP_PREFIX = "backup_quest_";

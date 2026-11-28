@@ -60,11 +60,17 @@ import { NavigationManager } from "../ui/framework/NavigationManager";
 import { t } from "../ui/locale/index";
 import { getMoney, setMoney, depositToBank, withdrawFromBank } from "../core/economyUtils";
 import { showError, showInfo, showActionBar } from "../core/messageUtils";
-import { isValidPlayer, isSameDimension, distanceBetween } from "../core/playerUtils";
+import {
+  isValidPlayer,
+  isSameDimension,
+  distanceBetween,
+  findOnlinePlayerById,
+} from "../core/playerUtils";
 import { TICKS_PER_SECOND } from "../core/constants";
 import { ECONOMY_CONFIG } from "../config/economyConfig";
 import { safeAsync } from "../core/asyncUtils";
 import { subscribeSafe } from "../core/eventGuard";
+import { Database } from "../database/Database";
 
 /* =========================
    CONFIG

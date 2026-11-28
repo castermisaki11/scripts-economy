@@ -20,6 +20,7 @@ import {
   questTypeLabel,
   formatDuration
 } from "../display";
+import { safeAsync } from "../../../core/asyncUtils";
 
 /* =========================
    UI: Daily / Weekly — รายการช่อง (Slot List)

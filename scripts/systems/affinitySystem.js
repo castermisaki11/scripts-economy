@@ -29,6 +29,7 @@ import { playJobLevelUp } from "../core/soundUtils";
 import { subscribeSafe } from "../core/eventGuard";
 import { getInventoryContainer } from "../core/itemUtils";
 import { wasCriticalThisTick } from "../core/combatState";
+import { Database } from "../database/Database";
 
 // Per-tick cache for stat growth + passives
 const affinityCache = new Map();

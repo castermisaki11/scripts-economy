@@ -30,6 +30,7 @@
 // =========================
 
 import { countItemInInventory, removeItemFromInventory } from "./economyUtils";
+import { getContainerSize } from "./containerUtils";
 import { INVENTORY_COMPONENT } from "./constants";
 
 // เปิด inventory container ของผู้เล่น — คืน null ถ้าไม่มี (กันไว้เฉย ๆ ตาม

@@ -13,6 +13,8 @@
 import { EnchantmentType, EquipmentSlot } from "@minecraft/server";
 import { ENCHANT_MASTER_ORDER, ENCHANT_MAX_LEVEL } from "../data/enchantTables";
 import { getInventoryContainer } from "../core/itemUtils";
+import { getContainerSize } from "../core/containerUtils";
+import { safeAsync } from "../core/asyncUtils";
 
 // ใส่เอนช้านต์ทุกตัวที่ valid ลง ItemStack หนึ่งชิ้น (ที่ระดับสูงสุด) —
 // ลูปตาม ENCHANT_MASTER_ORDER ตัวที่ใส่ไม่ได้ (ไม่ตรงชนิดไอเทม หรือขัดแย้ง

@@ -4,7 +4,7 @@
 // ไม่มีไฟล์เมนูใดควรเรียก locale/th.js ตรง ๆ
 // =========================
 
-import th from "./th";
+import { th } from "./th";
 
 const LOCALES = { th };
 

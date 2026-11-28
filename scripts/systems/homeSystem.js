@@ -47,6 +47,8 @@ import { ECONOMY_CONFIG } from "../config/economyConfig";
 // ไม่ import กลับมาที่ไฟล์นี้เลย)
 import { reportHomeTeleport } from "./questSystem";
 import { safeAsync } from "../core/asyncUtils";
+import { subscribeSafe } from "../core/eventGuard";
+import { Database } from "../database/Database";
 
 const HOME_DYNAMIC_PROPERTY_KEY = "prakan_homes";
 const DEFAULT_HOME_NAME = "home";

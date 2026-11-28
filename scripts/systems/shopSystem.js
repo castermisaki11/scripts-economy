@@ -19,7 +19,8 @@ import {
   addItemToInventory,
   depositToBank
 } from "../core/economyUtils";
-import Cache from "../core/Cache";
+import { Cache } from "../core/Cache";
+import { getContainerSize } from "../core/containerUtils";
 import {
   hasItem,
   getSellPrice,

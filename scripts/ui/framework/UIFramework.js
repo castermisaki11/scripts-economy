@@ -17,6 +17,7 @@ import { NavigationManager } from "./NavigationManager";
 import { filterEnabledItems } from "../../core/menuVisibility";
 import { playClick, playCancel } from "../../core/soundUtils";
 import { showError } from "../../core/messageUtils";
+import { safeAsync } from "../../core/asyncUtils";
 
 /* =========================
    PAGINATION (pure, no UI — ใช้ภายใน createListMenu)

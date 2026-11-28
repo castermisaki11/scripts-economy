@@ -24,6 +24,7 @@ import { EFFECTS } from "../data/effects";
 import { SHOP_CONFIG } from "../config/shopConfig";
 import { grantBuff } from "../core/buffManager";
 import { TICKS_PER_SECOND } from "../core/constants";
+import { safeAsync } from "../core/asyncUtils";
 
 // รายชื่อเอฟเฟกต์ + ราคาฐาน ย้ายไปอยู่ data/effects.js แล้ว (แต่ละเอฟเฟกต์มี
 // ฟิลด์ singleLevel บอกในตัวเองว่ามีแค่ตัวเลือกระยะเวลา หรือมีทั้งระดับ+

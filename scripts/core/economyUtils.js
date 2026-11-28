@@ -10,6 +10,8 @@
 
 import { ItemStack, world } from "@minecraft/server";
 import { BANK_DYNAMIC_PROPERTY_KEY } from "./constants";
+import { Database } from "../database/Database";
+import { getContainerSize } from "./containerUtils";
 import { onWorldLoad } from "./worldLoad";
 import { subscribeSafe } from "./eventGuard";
 import { safeGetScore, getOnlinePlayerNames } from "./scoreboardUtils";
@@ -115,8 +117,15 @@ export function removeMoney(player, amount) {
 // จำนวนเท่ากันตอนคืนเงิน ไม่งั้นเงินจะซ้ำ (ผู้เล่นได้คืน + ธนาคารก็ยังนับไว้)
 export function depositToBank(amount) {
   if (!amount || amount <= 0) return;
+  world.setDynamicProperty(BANK_DYNAMIC_PROPERTY_KEY, getBankBalance() + amount);
+}
+
+// ยอดคงเหลือธนาคารกลาง — ใช้ร่วมกับ depositToBank()/withdrawFromBank()
+// และหน้า adminBankUI.js — กันค่าที่อ่านได้ไม่ใช่ตัวเลข (dynamic property
+// อาจถูกเขียนจากเวอร์ชันเก่า) แล้ว .toLocaleString() พังตอนเปิดเมนู
+export function getBankBalance() {
   const current = world.getDynamicProperty(BANK_DYNAMIC_PROPERTY_KEY) ?? 0;
-  world.setDynamicProperty(BANK_DYNAMIC_PROPERTY_KEY, current + amount);
+  return typeof current === "number" && Number.isFinite(current) && current > 0 ? current : 0;
 }
 
 // ถอนเงินออกจากธนาคารกลาง — ใช้คู่กับ depositToBank() ตอนมีการคืนเงินให้
@@ -124,7 +133,7 @@ export function depositToBank(amount) {
 // ไม่ให้เงินก้อนเดียวกันถูกนับซ้ำทั้งฝั่งผู้เล่น (ได้คืน) และฝั่งธนาคาร (ยังมี)
 export function withdrawFromBank(amount) {
   if (!amount || amount <= 0) return;
-  const current = world.getDynamicProperty(BANK_DYNAMIC_PROPERTY_KEY) ?? 0;
+  const current = getBankBalance();
   if (current - amount < 0) {
     console.warn(`[Economy] Bank over-withdrawal: requested ${amount}, available ${current}`);
   }

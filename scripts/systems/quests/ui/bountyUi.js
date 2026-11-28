@@ -24,6 +24,7 @@ import {
   formatDuration,
   cooldownRemainingSeconds
 } from "../display";
+import { safeAsync } from "../../../core/asyncUtils";
 
 /* =========================
    REROLL (Bounty)
@@ -75,7 +76,10 @@ function handleRerollButton(player, data) {
         return NavigationManager.back(player);
       },
       onConfirm: () => {
-        rollNewQuest(player, data);
+        // อ่านข้อมูลล่าสุดตอนกดยืนยัน — ระหว่างเปิดฟอร์มอาจมี progress
+        // จาก event อื่นเขียนทับ ถ้าใช้ `data` ตัวเดิมจะเขียนทับทั้งก้อน
+        const freshData = readQuestData(player);
+        rollNewQuest(player, freshData);
         // แสดง UI ใหม่หลัง reroll สำเร็จ แทนที่จะปิดทั้ง stack
         return openBountyQuestUI(player);
       }

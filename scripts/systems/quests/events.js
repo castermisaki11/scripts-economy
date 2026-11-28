@@ -15,7 +15,7 @@ import { readQuestData } from "./storage";
 import { ensureQuestResets } from "./reset";
 import { reportMarketSold } from "./reportApi";
 import { getPendingQuestMarketSales, clearPendingQuestMarketSales } from "../playerMarket";
-import { getLastAttacker, clearLastAttacker } from "../../core/lastAttackerTracker";
+import { resolveLastAttacker, clearLastAttacker } from "../../core/lastAttackerTracker";
 
 /* =========================
    EVENT HOOKS (mine / kill) — ผ่าน advanceQuests() เป็น Central Dispatcher
@@ -49,7 +49,9 @@ subscribeSafe(["entityDie"], (event) => {
 
     let attacker = resolveAttackingPlayer(damageSource);
     if (attacker?.typeId !== "minecraft:player" || attacker.id === deadEntity.id) {
-      attacker = getLastAttacker(deadEntity.id);
+      // getLastAttacker() คืน { player, tick } ไม่ใช่ Player — ใช้ resolver
+      // ที่เช็คอายุด้วย มิเช่นนั้น fallback จะไม่ให้เควส kill เลย
+      attacker = resolveLastAttacker(deadEntity.id, system.currentTick);
     }
     clearLastAttacker(deadEntity.id);
 

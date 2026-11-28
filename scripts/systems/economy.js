@@ -51,6 +51,7 @@ import { formatDateTime } from "../core/timeUtils";
 import { ECONOMY_CONFIG } from "../config/economyConfig";
 import { ICONS } from "../config/uiConfig";
 import { safeAsync } from "../core/asyncUtils";
+import { subscribeSafe } from "../core/eventGuard";
 
 /* =========================
    CONFIG
@@ -303,7 +304,7 @@ function openAdminUI(admin) {
 /* =========================
    ADMIN BANK -> PLAYER
 ========================= */
-async export const openAdminTransferUI = safeAsync(async (admin) => {
+export const openAdminTransferUI = safeAsync(async (admin) => {
   if (!admin?.isValid) return;
 
   const players = world.getPlayers();

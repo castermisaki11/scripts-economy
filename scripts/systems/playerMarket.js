@@ -23,6 +23,7 @@
 // แก้ไขจากของเดิมแม้แต่บรรทัดเดียว — ย้ายที่อยู่ไฟล์เท่านั้น
 // =========================
 
+import { world, ItemStack, EnchantmentType } from "@minecraft/server";
 import { findOnlinePlayerByName, findOnlinePlayerById, findOnlinePlayerByIdOrName } from "../core/playerUtils";
 import { t } from "../ui/locale/index";
 import { showSuccess } from "../core/messageUtils";
@@ -33,8 +34,6 @@ import { SHOP_CONFIG } from "../config/shopConfig";
 import { searchItems } from "../ui/framework/SearchService";
 
 const MARKET_KEY = "GlobalMarket";
-const BANK_KEY = BANK_DYNAMIC_PROPERTY_KEY; // คีย์สำหรับเก็บเงินภาษีกลาง — ใช้ร่วมกับ economy.js ผ่าน constants.js
-
 // ค่าตั้งค่าตลาดผู้เล่นทั้งหมด (ภาษี/ลิมิตรายการ/ราคาสูงสุด/อายุ listing)
 // อยู่ที่ config/shopConfig.js (SHOP_CONFIG.MARKET) — แก้ค่าที่นั่นจุดเดียว
 // ไม่ต้องแก้ไฟล์นี้

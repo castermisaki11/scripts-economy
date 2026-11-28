@@ -15,6 +15,7 @@
 // =========================
 
 import { ACTIONBAR_CATEGORIES } from "../config/uiConfig";
+import { Database } from "../database/Database";
 
 const ACTIONBAR_DYNAMIC_PROPERTY_KEY = "actionBarSettings";
 

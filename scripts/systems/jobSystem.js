@@ -43,6 +43,8 @@ import { getLastAttacker, clearLastAttacker, resolveLastAttacker } from "../core
 // ตรงท้ายไฟล์นี้
 import { reportJobExpGained, reportJobLevelUp, registerJobBridge } from "./questSystem";
 import { subscribeSafe, BLOCK_BREAK_EVENTS } from "../core/eventGuard";
+import { safeAsync } from "../core/asyncUtils";
+import { Database } from "../database/Database";
 
 const JOB_DYNAMIC_PROPERTY_KEY = "jobData";
 

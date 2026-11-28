@@ -43,7 +43,11 @@ export const Database = {
     const existing = getCache(player.id);
     if (existing) return true; // already loaded
     const data = loadData(player);
-    if (data) setCache(player.id, data);
+    if (data) {
+      setCache(player.id, data);
+      // load ไม่ใช่การแก้ไข — กัน autosave เขียนซ้ำทุกคนที่เพิ่งเข้าเกม
+      clearDirty(player.id);
+    }
     return !!data;
   },
   save(player) {
@@ -117,6 +121,3 @@ onWorldLoad(() => {
   // periodic autosave loop
   setInterval(() => Database.flush(), AUTO_SAVE_INTERVAL_MS);
 });
-
-// Export for convenience
-export default Database;

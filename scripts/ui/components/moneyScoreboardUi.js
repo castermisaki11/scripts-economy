@@ -20,6 +20,7 @@ import { t } from "../locale/index";
 import { getTopMoney, getMoneyRank } from "../../core/economyUtils";
 import { getTopObjective, getObjectiveRank, getOnlinePlayerNames } from "../../core/scoreboardUtils";
 import { ICONS } from "../../config/uiConfig";
+import { safeAsync } from "../../core/asyncUtils";
 
 // ไอคอนต่ออันดับ Top 10 — ไล่ตามความหายากของไอเทมในเกม (หายากสุด -> เก็บ
 // ง่ายสุด) — วานิลลาล้วน (ไม่พึ่ง Resource Pack เสริม)

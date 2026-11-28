@@ -20,6 +20,7 @@ import { openDailyQuestUI, openWeeklyQuestUI } from "./slotUi";
 // สองหน้านี้คือ UI ชิ้นสุดท้ายของระบบเควส)
 import { openAchievementsUI } from "./achievementUi";
 import { openChainsUI } from "./chainUi";
+import { safeAsync } from "../../../core/asyncUtils";
 
 export const openQuestUI = safeAsync(async (player) => {
   if (!player?.isValid) return;

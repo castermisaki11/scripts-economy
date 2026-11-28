@@ -23,6 +23,7 @@ import { t } from "../../../ui/locale/index";
 import { QUEST_ACHIEVEMENTS } from "../../../data/questAchievements";
 import { readQuestData } from "../storage";
 import { formatQuestReward, achievementName } from "../display";
+import { safeAsync } from "../../../core/asyncUtils";
 
 // ลำดับ group บนหน้าแรก = ลำดับที่ statKey ปรากฏครั้งแรกใน QUEST_ACHIEVEMENTS
 // (mine → kill → sell → buy → marketSell → jobExpGained → jobLevelUps ->
