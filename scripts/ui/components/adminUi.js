@@ -79,9 +79,10 @@ export class AdminUI {
   // mainUi.js สร้างและ initialize() ไว้แล้ว — ส่งเข้ามาแบบเดียวกับที่
   // AutoCollector ถูกเก็บไว้ที่ MainMenu เอง (adminUi.js แค่ยืมมาเรียก
   // showSettingsForm ไม่ได้เป็นเจ้าของ instance)
-  constructor(uiOpenMap, oreScanner) {
+  constructor(uiOpenMap, oreScanner, invUI) {
     this.uiOpenMap = uiOpenMap;
     this.oreScanner = oreScanner;
+    this.invUI = invUI; // เมนูเช็คของผู้เล่น — อยู่หน้าแรกของเมนู Admin
   }
 
   /* =========================
@@ -105,6 +106,11 @@ export class AdminUI {
       items,
       onSelect: (item) => {
         switch (item.id) {
+          case "checkPlayer":
+            // เช็คของผู้เล่นย้ายมาจากเมนูหลัก → อยู่หน้าแรกของเมนู Admin
+            NavigationManager.push(player, () => this.showMainMenu(player));
+            return this.invUI?.showMainMenu(player);
+
           case "gamemode":
             NavigationManager.push(player, () => this.showMainMenu(player));
             return this.showGamemodeMenu(player);

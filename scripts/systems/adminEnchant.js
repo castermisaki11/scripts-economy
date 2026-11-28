@@ -10,13 +10,25 @@
 // ชนิดเอนช้านต์ + ระดับสูงสุดอยู่ใน data/enchantTables.js (data-driven)
 // =========================
 
-import { EnchantmentType, EquipmentSlot } from "@minecraft/server";
+import { EnchantmentType, EnchantmentTypes, EquipmentSlot } from "@minecraft/server";
 import { ENCHANT_MASTER_ORDER, ENCHANT_MAX_LEVEL } from "../data/enchantTables";
 import { getInventoryContainer } from "../core/itemUtils";
 import { getContainerSize } from "../core/containerUtils";
 import { safeAsync } from "../core/asyncUtils";
 
-// ใส่เอนช้านต์ทุกตัวที่ valid ลง ItemStack หนึ่งชิ้น (ที่ระดับสูงสุด) —
+// ถามระดับสูงสุด "จากเกมที่รันอยู่จริง" ผ่าน EnchantmentTypes API —
+// ตาราง ENCHANT_MAX_LEVEL เป็นแค่ fallback เมื่อ runtime ไม่มี API นี้
+function getVanillaMaxLevel(fullId, fallbackId) {
+  try {
+    const type = EnchantmentTypes?.get?.(fullId);
+    if (typeof type?.maxLevel === "number" && type.maxLevel > 0) return type.maxLevel;
+  } catch {
+    // runtime เก่า/ไม่มี API — ใช้ตาราง vanilla ด้านล่าง
+  }
+  return ENCHANT_MAX_LEVEL[fallbackId] ?? 1;
+}
+
+// ใส่เอนช้านต์ทุกตัวที่ valid ลง ItemStack หนึ่งชิ้น (ที่ระดับสูงสุดตามเกม) —
 // ลูปตาม ENCHANT_MASTER_ORDER ตัวที่ใส่ไม่ได้ (ไม่ตรงชนิดไอเทม หรือขัดแย้ง
 // กันเอง) จะถูกข้ามไป silently ต่อตัว ไอเทมที่ไม่มี component enchantable
 // จะคืนค่าเดิมโดยไม่ทำอะไร
@@ -26,9 +38,17 @@ export const enchantItemStack = safeAsync(async (itemStack) => {
   if (!enchantable) return false;
 
   for (const id of ENCHANT_MASTER_ORDER) {
-    const level = ENCHANT_MAX_LEVEL[id] ?? 1;
+    const fullId = `minecraft:${id}`;
+    const level = getVanillaMaxLevel(fullId, id);
     try {
-      enchantable.addEnchantment({ type: new EnchantmentType(id), level });
+      const type = new EnchantmentType(fullId);
+      // canAddEnchantment = กฎของเกมจริง (ชนิดไอเทม + conflict + cap) —
+      // ใช้แทนการเดาสุ่มใส่แล้ว catch อย่างเดิม
+      if (typeof enchantable.canAddEnchantment === "function" &&
+          !enchantable.canAddEnchantment({ type, level })) {
+        continue;
+      }
+      enchantable.addEnchantment({ type, level });
     } catch {
       // ใส่ไม่ได้ (ไม่ตรงชนิดไอเทม หรือ conflict กับที่ใส่ไปแล้ว) — ข้าม
     }

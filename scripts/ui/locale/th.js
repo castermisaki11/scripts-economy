@@ -205,9 +205,17 @@ export const th = {
   "main.body": "เลือกเมนูที่ต้องการ:",
   "main.autoCollect": "เก็บของอัตโนมัติ",
   "main.finance": "การเงิน",
+  "main.travel": "การเดินทาง",
   "main.teleport": "Teleport",
   "main.home": "บ้าน",
   "main.market": "ตลาดผู้เล่น",
+
+  // mainUi.js — เมนูใหม่ "การเดินทาง" (รวม TP + บ้าน)
+  "travel.title": "การเดินทาง",
+  "travel.body": "เลือกปลายทางหรือจัดการบ้านของคุณ",
+  "travel.tp": "ขอ Teleport ไปหาผู้เล่น",
+  "travel.home": "บ้านของฉัน",
+  "shop.market": "ตลาดผู้เล่น",
   "main.job": "อาชีพ",
   "main.quest": "เควส",
   "main.stats": "สเตตัส",
@@ -294,6 +302,7 @@ export const th = {
   "transfer.confirmNo": "§cยกเลิก",
 
   "transfer.cooldown": "§cกรุณารอสักครู่",
+  "transfer.targetOffline": "§cผู้รับไม่ได้อยู่ในเกม",
   "transfer.insufficientFunds": "§cเงินไม่พอ",
   "transfer.successSender": "โอนให้ {target} จำนวน {amount} สำเร็จ\nผู้รับได้รับจริง: {receive} | ภาษี: {tax}",
   "transfer.receivedNotification": "คุณได้รับเงินจาก {sender} จำนวน {amount}",
@@ -492,6 +501,7 @@ export const th = {
   "menuConfig.saveSuccess": "§aบันทึกการตั้งค่าเมนูเรียบร้อยแล้ว",
   "menuConfig.group.main": "เมนูหลัก",
   "menuConfig.group.shopMenu": "เมนูซื้อ ขาย แลกเปลี่ยน",
+  "menuConfig.group.travelMenu": "เมนูการเดินทาง (Teleport/บ้าน)",
   "menuConfig.group.buyCategory": "หมวดหมู่ร้านซื้อของ",
   "menuConfig.group.adminMenu": "เมนู Admin",
   "menuConfig.group.transferMenu": "เมนูโอนเงิน",
@@ -1034,6 +1044,17 @@ export const th = {
   "main.affinity": "ความเชี่ยวชาญ (Affinity)",
   // Affinity menu
   "affinity.title": "ความเชี่ยวชาญ (Affinity)",
+
+  // 9 หมวด affinity ที่ affinityConfig.js ใช้เป็น nameKey — ขาดอยู่จึงโชว์ raw key
+  "affinity.weapon.blade": "ดาบ",
+  "affinity.weapon.axe": "ขวาน",
+  "affinity.weapon.tool": "เครื่องมือ",
+  "affinity.weapon.bow": "ธนู",
+  "affinity.weapon.crossbow": "ลูกธนู",
+  "affinity.weapon.shield": "โล่",
+  "affinity.armor.light": "เกราะเบา",
+  "affinity.armor.medium": "เกราะกลาง",
+  "affinity.armor.heavy": "เกราะหนัก",
   "affinity.bodyWeapon": "§e━━ อาวุธ ━━\n§7ดาบ: §fLv.{blade} §8({bladeExp}/{bladeNext})\n§7ขวาน: §fLv.{axe} §8({axeExp}/{axeNext})\n§7เครื่องมือ: §fLv.{tool} §8({toolExp}/{toolNext})\n§7ธนู: §fLv.{bow} §8({bowExp}/{bowNext})\n§7ลูกธนู: §fLv.{crossbow} §8({crossbowExp}/{crossbowNext})\n§7โล่: §fLv.{shield} §8({shieldExp}/{shieldNext})\n\n§e━━ เกราะ ━━\n§7เกราะเบา: §fLv.{light} §8({lightExp}/{lightNext})\n§7เกราะกลาง: §fLv.{medium} §8({mediumExp}/{mediumNext})\n§7เกราะหนัก: §fLv.{heavy} §8({heavyExp}/{heavyNext})\n\n§8กดปุ่มเพื่อดูรายละเอียด Passive/Stat Growth",
   "affinity.weaponCategory": "{name} Affinity",
   "affinity.armorCategory": "{name} Armor Affinity",

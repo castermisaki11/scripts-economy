@@ -26,6 +26,14 @@ npm run balance        # ตรวจ User 1-150 + Job 1-50 + gear affix source-
 - มอนสเตอร์สเกลตาม **level band ของพื้นที่** (`config/mobScalingConfig.js`) ไม่ตามเลเวลผู้เล่นตรง ๆ — บอสใน `EXP_OVERRIDES` ไม่ถูกสเกล
 - Affix ของของที่สวมอยู่คำนวณใหม่ตาม source `slot:typeId` (`core/gearAffixes.js`) — ถอดของ = โบนัสหายทันที
 
+## Menu layout (v1.6.9)
+- เมนูหลัก: autoCollect / การเงิน / **การเดินทาง** / อาชีพ / เควส / สเตตัส / ความเชี่ยวชาญ / กระดาน / Admin
+- **การเดินทาง** = TP + บ้าน (`TRAVEL_MENU_ITEMS`, `mainUi.showTravelMenu`, menuGroup `travelMenu`)
+- **การเงิน** = โอน/ซื้อ/ขาย/effect/**ตลาดผู้เล่น** (`SHOP_MENU_ITEMS`)
+- **Admin** = **เช็คของผู้เล่น (ปุ่มแรก)** / gamemode / gamerule / command / TP / scanner / reward / enchant
+- เปลี่ยนปุ่มต้องแก้ `config/uiConfig.js` + switch ใน `mainUi.js`/`adminUi.js` + `config/menuToggleConfig.js` + locale key ใน `ui/locale/th.js` ให้ครบ
+- Admin enchant ใช้ level สูงสุดจาก `EnchantmentTypes.get(id).maxLevel` (fallback `data/enchantTables.js` เป็น cap แบบ vanilla) + `canAddEnchantment()`
+
 ## .mcpack packaging
 `npm run build` produces 2 files in `dist/`:
 - `scripts-economy-v{x.y.z}.mcpack` — full (admin features enabled)

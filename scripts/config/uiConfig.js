@@ -72,16 +72,19 @@ export const CONFIRM_DIALOG_DEFAULTS = {
 export const MAIN_MENU_ITEMS = [
   { id: "autoCollect", labelKey: "main.autoCollect", icon: "textures/ui/icon_trailer.png" },
   { id: "finance", labelKey: "main.finance", icon: "textures/items/emerald.png" },
-  { id: "tp", labelKey: "main.teleport", icon: "textures/items/ender_pearl" },
-  { id: "home", labelKey: "main.home", icon: "textures/items/bed_red" },
-  { id: "market", labelKey: "main.market", icon: "textures/ui/trade_icon.png" },
+  { id: "travel", labelKey: "main.travel", icon: "textures/items/ender_pearl" },
   { id: "job", labelKey: "main.job", icon: "textures/items/diamond_pickaxe" },
   { id: "quest", labelKey: "main.quest", icon: "textures/ui/icon_book_writable" },
   { id: "stats", labelKey: "main.stats", icon: "textures/items/experience_bottle" },
   { id: "affinity", labelKey: "main.affinity", icon: "textures/items/diamond_sword" },
   { id: "scoreboard", labelKey: "main.scoreboard", icon: "textures/items/gold_ingot" },
-  { id: "admin", labelKey: "main.admin", icon: "textures/ui/op", adminOnly: true },
-  { id: "checkPlayer", labelKey: "main.checkPlayer", icon: "textures/ui/magnifyingGlass.png", adminOnly: true }
+  { id: "admin", labelKey: "main.admin", icon: "textures/ui/op", adminOnly: true }
+];
+
+// เมนูใหม่ "การเดินทาง" — รวม TP + บ้าน (เดิมอยู่ในเมนูหลักแยกกัน)
+export const TRAVEL_MENU_ITEMS = [
+  { id: "tp", labelKey: "travel.tp", icon: "textures/items/ender_pearl" },
+  { id: "home", labelKey: "travel.home", icon: "textures/items/bed_red" }
 ];
 
 // รายการปุ่มในหน้า "การเงิน" (mainUi.js -> showShoppingMenu) — ย้ายมาจาก
@@ -92,7 +95,8 @@ export const SHOP_MENU_ITEMS = [
   { id: "transfer", labelKey: "shop.transfer", icon: "textures/items/diamond.png" },
   { id: "buy", labelKey: "shop.buy", icon: "textures/items/emerald.png" },
   { id: "sell", labelKey: "shop.sell", icon: "textures/items/gold_ingot.png" },
-  { id: "effectShop", labelKey: "shop.effectShop", icon: "textures/items/iron_ingot.png" }
+  { id: "effectShop", labelKey: "shop.effectShop", icon: "textures/items/iron_ingot.png" },
+  { id: "market", labelKey: "shop.market", icon: "textures/ui/trade_icon.png" }
 ];
 
 // รายการปุ่มในหน้าเมนูหลักของ Admin (adminUi.js -> showMainMenu) — ย้ายมา
@@ -100,6 +104,8 @@ export const SHOP_MENU_ITEMS = [
 // ด้านบน (ปุ่ม "จัดการเมนู" เองไม่รวมอยู่ในนี้ เพราะเป็นปุ่มตายตัวเปิด/ปิด
 // ไม่ได้ เหมือนปุ่ม "ตั้งค่าเมนู" ในเมนูหลักผู้เล่น — ดู adminUi.js)
 export const ADMIN_MENU_ITEMS = [
+  // เช็คของผู้เล่นอยู่หน้าแรกของเมนู Admin ตามคำขอ (ไม่อยู่ในเมนูหลักแล้ว)
+  { id: "checkPlayer", labelKey: "inv.mainTitle", icon: "textures/ui/magnifyingGlass.png" },
   { id: "gamemode", labelKey: "adminui.gamemodeButton", icon: "textures/items/diamond_pickaxe" },
   { id: "gamerule", labelKey: "adminui.gameruleButton", icon: "textures/items/redstone_dust" },
   { id: "command", labelKey: "adminui.commandButton", icon: "textures/items/paper" },

@@ -10,9 +10,9 @@
 //   try/catch ข้ามตัวที่ใส่ไม่ได้ (ชนกับชนิดไอเทม หรือขัดแย้งกันเอง เช่น
 //   sharpness vs smite) ผลคือไอเทมได้เอนช้านต์ครบที่เกมอนุญาต โดยสายที่
 //  อยู่หน้าสุดในลิสต์นี้จะเป็นผู้ชนะถ้ามี conflict
-// ENCHANT_MAX_LEVEL: ระดับสูงสุด legit ของแต่ละตัว (hardcode ไว้ไม่พึ่งพา
-//   API EnchantmentTypes ที่บาง runtime อาจไม่ตรงกัน — กันบั๊กตาม
-//   Known Landmines)
+// ENCHANT_MAX_LEVEL: ค่า cap แบบ vanilla เป็นแค่ fallback — ระบบ adminEnchant
+//   ถาม `EnchantmentTypes.get(id).maxLevel` จาก runtime ก่อนเสมอ (ค่าจากเกม
+//   ที่ติดตั้งจริง) ถ้า API ไม่มีค่อยใช้ตารางนี้
 // =========================
 
 // ลำดับความสำคัญ: ดีที่สุดของแต่ละกลุ่มความขัดแย้งอยู่หน้าสุด
@@ -61,43 +61,44 @@ export const ENCHANT_MASTER_ORDER = [
   "binding_curse"
 ];
 
-// ระดับสูงสุดที่เกมรับได้จริง ต่อเอนช้านต์
-// ตั้งทุกตัวเป็น level 10 — บางตัว game อาจ cap ไว้ ต้อง test จริง
+// ระดับสูงสุด "ตามเกมต้นฉบับ" (vanilla cap) — ใช้เป็น fallback กรณี runtime
+// ไม่มี API `EnchantmentTypes.get(id).maxLevel` ให้ถามค่าจริง (adminEnchant.js
+// จะถาม API ก่อนเสมอ แล้วค่อยมาที่ตารางนี้)
 export const ENCHANT_MAX_LEVEL = {
-  sharpness: 10,
-  smite: 10,
-  bane_of_arthropods: 10,
-  fire_aspect: 10,
-  looting: 10,
-  knockback: 10,
-  sweeping: 10,
-  protection: 10,
-  fire_protection: 10,
-  blast_protection: 10,
-  projectile_protection: 10,
-  thorns: 10,
-  feather_falling: 10,
-  depth_strider: 10,
-  frost_walker: 10,
-  soul_speed: 10,
-  respiration: 10,
-  aqua_affinity: 10,
-  swift_sneak: 10,
-  loyalty: 10,
-  impaling: 10,
-  riptide: 10,
-  channeling: 10,
-  multishot: 10,
-  piercing: 10,
-  power: 10,
-  punch: 10,
-  flame: 10,
-  infinity: 10,
-  fortune: 10,
-  silk_touch: 10,
-  efficiency: 10,
-  unbreaking: 10,
-  mending: 10,
-  vanishing_curse: 10,
-  binding_curse: 10
+  sharpness: 5,
+  smite: 5,
+  bane_of_arthropods: 5,
+  fire_aspect: 2,
+  looting: 3,
+  knockback: 2,
+  sweeping: 3,
+  protection: 4,
+  fire_protection: 4,
+  blast_protection: 4,
+  projectile_protection: 4,
+  thorns: 3,
+  feather_falling: 4,
+  depth_strider: 3,
+  frost_walker: 2,
+  soul_speed: 3,
+  respiration: 3,
+  aqua_affinity: 1,
+  swift_sneak: 3,
+  loyalty: 3,
+  impaling: 5,
+  riptide: 3,
+  channeling: 1,
+  multishot: 1,
+  piercing: 4,
+  power: 5,
+  punch: 2,
+  flame: 1,
+  infinity: 1,
+  fortune: 3,
+  silk_touch: 1,
+  efficiency: 5,
+  unbreaking: 3,
+  mending: 1,
+  vanishing_curse: 1,
+  binding_curse: 1
 };

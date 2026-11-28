@@ -20,7 +20,7 @@ import { NavigationManager } from "../framework/NavigationManager";
 import { isAdmin } from "../../core/playerUtils";
 import { MENU_BOOK_ITEM_ID, MENU_BOOK_NAME_TAG } from "../../core/constants";
 import { hasConfiguredSettings, getOrderedMainMenuItems, openUISettings } from "../settings/uiSettings";
-import { ICONS, SHOP_MENU_ITEMS } from "../../config/uiConfig";
+import { ICONS, SHOP_MENU_ITEMS, TRAVEL_MENU_ITEMS } from "../../config/uiConfig";
 import { filterEnabledItems } from "../../core/menuVisibility";
 
 // =========================
@@ -51,8 +51,9 @@ const MainMenu = function () {
   // ที่นี่จุดเดียว แล้วส่งให้ AdminUI ใช้เรียก showSettingsForm() เท่านั้น
   // (เมนู admin-only จาก MAIN_MENU_ITEMS.admin.adminOnly คุมสิทธิ์ให้แล้ว)
   this.oreScanner = new OreScanner();
-  this.adminUI = new AdminUI(this.uiOpenMap, this.oreScanner);
-  this.invUI = new inv(this.uiOpenMap); // [OK] เพิ่ม
+  // สร้าง invUI ก่อนเพราะ AdminUI ต้องยืมมาใช้ในหน้าแรกของเมนู Admin
+  this.invUI = new inv(this.uiOpenMap);
+  this.adminUI = new AdminUI(this.uiOpenMap, this.oreScanner, this.invUI);
 
   // =========================
   //   ADMIN CHECK
@@ -145,6 +146,11 @@ const MainMenu = function () {
     return openFn();
   };
 
+  this.openFromTravelMenu = (player, openFn) => {
+    NavigationManager.push(player, () => this.showTravelMenu(player));
+    return openFn();
+  };
+
   this.showMainMenu = function (player) {
     const self = this;
     if (!player?.isValid) return self.resetUIState(player);
@@ -190,14 +196,8 @@ const MainMenu = function () {
           case "finance":
             return self.showShoppingMenu(player);
 
-          case "tp":
-            return self.openFromMainMenu(player, () => openTpUI(player));
-
-          case "home":
-            return self.openFromMainMenu(player, () => openHomeUI(player));
-
-          case "market":
-            return self.openFromMainMenu(player, () => openMarketUI(player));
+          case "travel":
+            return self.openFromMainMenu(player, () => self.showTravelMenu(player));
 
           case "job":
             return self.openFromMainMenu(player, () => openJobUI(player));
@@ -217,9 +217,6 @@ const MainMenu = function () {
           case "admin":
             return self.openFromMainMenu(player, () => self.adminUI.showMainMenu(player));
 
-          case "checkPlayer":
-            return self.openFromMainMenu(player, () => self.invUI.showMainMenu(player));
-
           case "settings":
             // uiSettings.js ไม่ push สแตกของตัวเอง (แค่วาดหน้าจอเดิมใหม่ตอน
             // เลื่อนขึ้น/ลง) — push ที่นี่แล้วกลับด้วย NavigationManager.back()
@@ -229,6 +226,30 @@ const MainMenu = function () {
                 onCancel: () => NavigationManager.back(player)
               })
             );
+        }
+      }
+    }).catch(() => self.resetUIState(player));
+  };
+
+  // -------------------------
+  //    TRAVEL MENU (TP + บ้าน)
+  // -------------------------
+  this.showTravelMenu = function (player) {
+    const self = this;
+    if (!player?.isValid) return;
+
+    const items = filterEnabledItems("travelMenu", TRAVEL_MENU_ITEMS);
+    return createListMenu(player, {
+      titleKey: "travel.title",
+      bodyKey: "travel.body",
+      items,
+      onCancel: () => NavigationManager.back(player),
+      onSelect: (item) => {
+        switch (item.id) {
+          case "tp":
+            return self.openFromTravelMenu(player, () => openTpUI(player));
+          case "home":
+            return self.openFromTravelMenu(player, () => openHomeUI(player));
         }
       }
     }).catch(() => self.resetUIState(player));
@@ -267,6 +288,9 @@ const MainMenu = function () {
 
           case "effectShop":
             return self.openFromShopMenu(player, () => openShopMenu(player));
+
+          case "market":
+            return self.openFromShopMenu(player, () => openMarketUI(player));
         }
       }
     }).catch(() => self.resetUIState(player));

@@ -14,7 +14,7 @@
 //   3) เพิ่ม locale key menuConfig.group.<name> ใน ui/locale/th.js
 // =========================
 
-import { MAIN_MENU_ITEMS, SHOP_MENU_ITEMS, ADMIN_MENU_ITEMS } from "./uiConfig";
+import { MAIN_MENU_ITEMS, SHOP_MENU_ITEMS, ADMIN_MENU_ITEMS, TRAVEL_MENU_ITEMS } from "./uiConfig";
 import { SHOP_CATEGORIES } from "../data/shops";
 import { EFFECTS } from "../data/effects";
 import { SHOP_CONFIG } from "./shopConfig";
@@ -50,6 +50,11 @@ export const MENU_TOGGLE_GROUPS = [
     id: "shopMenu",
     labelKey: "menuConfig.group.shopMenu",
     items: SHOP_MENU_ITEMS
+  },
+  {
+    id: "travelMenu",
+    labelKey: "menuConfig.group.travelMenu",
+    items: TRAVEL_MENU_ITEMS
   },
   {
     id: "buyCategory",
