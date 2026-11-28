@@ -362,8 +362,9 @@ export const adminBankUI = safeAsync(async (player) => {
                 return createResultMessage(player, { type: "warning", messageKey: "market.adminBankEmpty" });
             }
             changeMoney(player, bankTotal);
-            // ถอนตามจำนวนที่จ่ายจริง — clearBankBalance() เดิมถอนทั้งธนาคาร
-            // (ถ้ามีเงินจากภาษีโอน/ร้านค้าค้างอยู่ด้วยจะหายไปหมด)
+            // ปุ่มนี้เบิก "ทั้งธนาคาร" ตามที่แอดมินกด (รวมภาษีทุกแหล่ง) —
+            // ใช้ withdrawFromBank() แทนการ setDynamicProperty ตรง ๆ เพื่อ
+            // กันยอดติดลบและใช้คีย์ธนาคารตัวเดียวกับระบบอื่น
             withdrawFromBank(bankTotal);
             addLog({
                 type: "shop_bank_withdraw",

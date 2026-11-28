@@ -784,6 +784,9 @@ function getPlayerHpPercent(player) {
   }
 }
 
+// REGEN/JUMP/EXECUTE ใช้รอบเดียวกัน — ค่าจาก config (20 ticks = 1 วินาที)
+// ถูกใช้เป็น period ของ runInterval โดยตรง ไม่ต้อง modulo ซ้ำอีกชั้น
+const REFRESH_INTERVAL_TICKS = STAT_CONFIG.VIT_REGEN.REGEN_CHECK_INTERVAL_TICKS;
 let tickCounter = 0;
 system.runInterval(() => {
   tickCounter = (tickCounter + 1) % 1000000;
@@ -807,33 +810,31 @@ system.runInterval(() => {
       }
     }
 
-    // v1.4.15: refresh regeneration effect ทุก ๆ REGEN_CHECK_INTERVAL_TICKS
-    if (tickCounter % STAT_CONFIG.VIT_REGEN.REGEN_CHECK_INTERVAL_TICKS === 0) {
-      if (getVitRegen(player) > 0 && player.getEffect("regeneration") === undefined) {
-        applyRegenBonus(player);
-      }
+    // runInterval ด้านล่างรันทุก 20 ticks (1 วินาที) อยู่แล้ว — ถ้าเอา
+    // tickCounter % CHECK_INTERVAL_TICKS ซ้อนอีกชั้นจะกลายเป็น 20 วินาที
+    // (HEALTH_BOOST กับ cap ด้านบนตั้งใจให้ช้ากว่าเลยคง modulo ไว้)
+
+    // v1.4.15: refresh regeneration effect ทุก 1 วินาที
+    if (getVitRegen(player) > 0 && player.getEffect("regeneration") === undefined) {
+      applyRegenBonus(player);
     }
 
-    // v1.4.15: refresh jump_boost effect ทุก ๆ JUMP_CHECK_INTERVAL_TICKS
-    if (tickCounter % STAT_CONFIG.AGI_JUMP.JUMP_CHECK_INTERVAL_TICKS === 0) {
-      if (getAgiJump(player) > 0 && player.getEffect("jump_boost") === undefined) {
-        applyJumpBoostBonus(player);
-      }
+    // v1.4.15: refresh jump_boost effect ทุก 1 วินาที
+    if (getAgiJump(player) > 0 && player.getEffect("jump_boost") === undefined) {
+      applyJumpBoostBonus(player);
     }
 
     // v1.4.15: STR-EXECUTE — apply strength เมื่อ HP <= threshold, revoke เมื่อฟื้น
-    if (tickCounter % STAT_CONFIG.STR_EXECUTE.EXECUTE_CHECK_INTERVAL_TICKS === 0) {
-      const executePoints = getStrExecute(player);
-      if (executePoints > 0) {
-        const hpPct = getPlayerHpPercent(player);
-        if (hpPct <= STAT_CONFIG.STR_EXECUTE.EXECUTE_THRESHOLD) {
-          if (player.getEffect("strength") === undefined) {
-            applyExecuteBonus(player);
-          }
-        } else if (player.getEffect("strength") !== undefined) {
-          revokeBuff(player, "strength", "stat:str");
+    const executePoints = getStrExecute(player);
+    if (executePoints > 0) {
+      const hpPct = getPlayerHpPercent(player);
+      if (hpPct <= STAT_CONFIG.STR_EXECUTE.EXECUTE_THRESHOLD) {
+        if (player.getEffect("strength") === undefined) {
+          applyExecuteBonus(player);
         }
+      } else if (player.getEffect("strength") !== undefined) {
+        revokeBuff(player, "strength", "stat:str");
       }
     }
   }
-}, 20); // ทุก 1 วินาที (20 tick)
+}, REFRESH_INTERVAL_TICKS); // ทุก 1 วินาที (20 tick)

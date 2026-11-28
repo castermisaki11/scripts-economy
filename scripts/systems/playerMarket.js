@@ -358,7 +358,12 @@ export const saveWatchAlerts = (player, alerts) => {
 // ด้วย WATCH_KEY_PREFIX) เพราะไม่มีรายชื่อผู้เล่นทั้งหมดที่เคยเข้าเซิร์ฟเก็บ
 // ไว้ที่อื่นในแอดออนนี้ให้ loop ตรง ๆ ได้
 export function notifyWatchers(listing) {
-    const ids = world.getDynamicPropertyIds().filter(id => id.startsWith(WATCH_KEY_PREFIX));
+    // WATCH_ALERTS_KEY_PREFIX ขึ้นต้นด้วย WATCH_KEY_PREFIX เหมือนกัน — ต้อง
+    // กันออก มิเช่นนั้น id "alerts_<uuid>" ถูกแปลเป็น watcherId แล้วสร้าง
+    // key ซ้อน market_watch_alerts_alerts_<uuid> ทุกครั้งที่มีของลงขาย
+    const ids = world.getDynamicPropertyIds().filter(
+      id => id.startsWith(WATCH_KEY_PREFIX) && !id.startsWith(WATCH_ALERTS_KEY_PREFIX)
+    );
     for (const id of ids) {
         const watcherId = id.slice(WATCH_KEY_PREFIX.length);
         const watcher = findOnlinePlayerById(watcherId) ?? findOnlinePlayerByName(watcherId);

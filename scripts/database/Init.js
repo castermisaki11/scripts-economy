@@ -17,12 +17,23 @@ subscribeSafe(["playerSpawn"], (event) => {
 });
 
 // Save before leaving and clear cache afterwards
-subscribeSafe(["playerLeave"], (event) => {
-  // event.player อาจไม่ valid แล้วตอน leave — ใช้ world fallback เฉพาะกรณี
-  // ที่ยังอยู่ในรายชื่อผู้เล่นเท่านั้น
-  const player = event.player?.isValid
-    ? event.player
-    : world.getAllPlayers().find((p) => p.id === event.playerId);
-  if (player?.isValid) Database.save(player);
-  Database.clear({ id: event.playerId });
-}, "DatabaseInit");
+//
+// ⚠️ ต้องใช้ beforeEvents.playerLeave — afterEvents.playerLeave ให้แค่
+// playerId/playerName (ผู้เล่นออกจาก entity list แล้ว) → Database.save()
+// ไม่มี player object ให้เซฟ และการ clear cache ต่อมาจะลบข้อมูลที่ยัง dirty
+const beforeLeave = world.beforeEvents?.playerLeave;
+if (beforeLeave && typeof beforeLeave.subscribe === "function") {
+  beforeLeave.subscribe((event) => {
+    try {
+      const player = event.player;
+      if (player?.isValid) Database.save(player);
+      Database.clear({ id: event.playerId ?? player?.id });
+    } catch (error) {
+      console.warn("[DatabaseInit] playerLeave handler error:", error);
+    }
+  });
+} else {
+  // runtime ไหนที่ไม่มี beforeEvents อย่างน้อยอย่าเก็บ cache ค้างไว้
+  console.warn("[DatabaseInit] beforeEvents.playerLeave ไม่มี — เฉพาะ autosave ที่จะเซฟข้อมูล");
+  subscribeSafe(["playerLeave"], ({ playerId }) => Database.clear({ id: playerId }), "DatabaseInit");
+}

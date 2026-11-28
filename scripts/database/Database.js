@@ -1,6 +1,7 @@
 import { getCache, setCache, markDirty, isDirty, clearDirty, clearCache, getAllDirty } from "./Cache";
 import { loadData, saveData } from "./Storage";
-import { world } from "@minecraft/server";
+import { world, system } from "@minecraft/server";
+import { TICKS_PER_SECOND } from "../core/constants";
 import { onWorldLoad } from "../core/worldLoad";
 
 // Configuration
@@ -118,6 +119,8 @@ export const Database = {
 
 // Hook into world events
 onWorldLoad(() => {
-  // periodic autosave loop
-  setInterval(() => Database.flush(), AUTO_SAVE_INTERVAL_MS);
+  // Bedrock Script API ไม่มี setInterval() — ต้องใช้ system.runInterval()
+  // (หน่วยเป็น tick) มิเช่นนั้น worldLoad จะ catch error แล้ว autosave ไม่เริ่ม
+  const intervalTicks = Math.max(1, Math.round(AUTO_SAVE_INTERVAL_MS / 1000 * TICKS_PER_SECOND));
+  system.runInterval(() => Database.flush(), intervalTicks);
 });

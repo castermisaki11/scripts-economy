@@ -155,7 +155,7 @@ function toggleCombatBlock(player) {
   const disabled = Database.get(player, "tpCombatBlockDisabled") === true;
   Database.set(player, "tpCombatBlockDisabled", !disabled);
 
-  const msg = !disabled ? t("tp.combatBlockDisabledMessage") : t("tp.commitBlockEnabledMessage");
+  const msg = !disabled ? t("tp.combatBlockDisabledMessage") : t("tp.combatBlockEnabledMessage");
   showActionBar(player, msg, "tpBank");
   player.playSound("random.orb");
 }

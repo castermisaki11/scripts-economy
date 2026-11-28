@@ -31,9 +31,6 @@ import { getInventoryContainer } from "../core/itemUtils";
 import { wasCriticalThisTick } from "../core/combatState";
 import { Database } from "../database/Database";
 
-// Per-tick cache for stat growth + passives
-const affinityCache = new Map();
-
 // Per-tick cache for getAffinityBonuses — ป้องกัน JSON parse ซ้ำใน tick เดียวกัน
 const affinityBonusesCache = new Map();
 
@@ -185,22 +182,18 @@ function handleEntityHurt(event) {
 // TICK LOOP — Apply stat growth + refresh passives
 // =========================
 
-let tickCounter = 0;
+// runInterval ทุก 20 ticks = 1 วินาที — อย่าเอา tickCounter % CHECK_INTERVAL_TICKS
+// ซ้อนเข้าไปอีก (เดิมทำให้ refresh จริง 20 วินาที ทั้งที่ config หมายถึง 1 วินาที)
 system.runInterval(() => {
-  tickCounter = (tickCounter + 1) % 1000000;
   for (const player of world.getPlayers()) {
     try {
       if (!player?.isValid) continue;
-
-      // Apply stat growth + passives every 20 ticks (1 second)
-      if (tickCounter % AFFINITY_CONFIG.CHECK_INTERVAL_TICKS === 0) {
-        applyStatGrowth(player);
-      }
+      applyStatGrowth(player);
     } catch (error) {
       console.warn("[AffinitySystem] tick handler error:", error);
     }
   }
-}, 20);
+}, AFFINITY_CONFIG.CHECK_INTERVAL_TICKS);
 
 // =========================
 // PLAYER LEAVE — Clear cache
@@ -208,7 +201,6 @@ system.runInterval(() => {
 
 subscribeSafe(["playerLeave"], (event) => {
   try {
-    affinityCache.delete(event.playerId);
     affinityBonusesCache.delete(event.playerId);
   } catch (error) {
     console.warn("[AffinitySystem] playerLeave handler error:", error);

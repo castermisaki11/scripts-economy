@@ -49,8 +49,3 @@ export function saveData(player, data) {
   }
 }
 
-// Helper to split large objects into chunks if needed (placeholder)
-export function splitAndSave(player, data) {
-  // For now, store whole object in one key
-  return saveData(player, data);
-}

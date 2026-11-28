@@ -1,13 +1,7 @@
+// Cache + dirty-set ของ Database — autosave อยู่ที่ Database.js ผ่าน
+// system.runInterval() (Bedrock ไม่มี setInterval) ไม่ต้องมี timer ตรงนี้
 const cache = new Map();
 const dirty = new Set();
-let autosaveTimer = null;
-
-function startAutosave() {
-  if (autosaveTimer) return;
-  autosaveTimer = setInterval(() => {
-    // flush will be called by Database.flush()
-  }, 5000);
-}
 
 export function getCache(playerId) {
   return cache.get(playerId);
@@ -39,6 +33,3 @@ export function getAllDirty() {
   return Array.from(dirty);
 }
 
-export function start() {
-  startAutosave();
-}

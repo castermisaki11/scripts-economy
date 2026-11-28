@@ -72,9 +72,9 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 - **ลำดับ load-bearing:** `registerCommands` ต้องมาหลัง `mainUi` · ทุกไฟล์คำสั่งต้อง `definePlayerCommand()` ก่อน `installCommands()` เพราะ `installed` guard ทำให้เรียกซ้ำไม่มีผล
 - **startup event:** registry ทำ `registerEnum(name, values)` ทุกตัวก่อน `registerCommand` แล้ว try/catch ต่อคำสั่ง (`[Commands] registered <name>` / `FAILED ...`)
-- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.6.3[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
+- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.6.5[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
 - **subscribeSafe** (`core/eventGuard.js`) ใช้เฉพาะ `world.afterEvents[*]`: ลองชื่อ event ตาม array (เช่น `BLOCK_BREAK_EVENTS = ["playerBlockBreak","playerBreakBlock"]`) แล้ว warn ถ้าไม่มี · `system.beforeEvents.startup` subscribe ตรง ๆ
-- **ไม่มี `import "./database/Init"`** → ไม่มี playerSpawn/playerLeave handler ของชั้น database (ดูข้อ 7)
+- `index.js` import `./database/Init` แล้ว → มี playerSpawn (โหลด) + `beforeEvents.playerLeave` (เซฟก่อนออก) ของชั้น database (ดูข้อ 7)
 ## 3. แผนที่โฟลเดอร์
 
 | โฟลเดอร์ | บทบาท |
@@ -82,12 +82,12 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `scripts/index.js` | entry เดียว — side-effect imports + ปิด command feedback |
 | `scripts/config/` | ค่าสมดุล/UI/build flag 12 ไฟล์ (`economyConfig`, `shopConfig`, `jobConfig`, `questConfig`, `statConfig`, `uiConfig`, `menuToggleConfig`, `ownerConfig`, `oreScannerConfig`, `buildConfig`, `affinityConfig`, `index` barrel) |
 | `scripts/data/` | ตารางคงที่ 14 ไฟล์ — 216 item, 11 หมวดร้าน, 14 effect, 3 อาชีพ/60 ตาราง, pool/objective/chain/achievement เควส, mob exp, whitelist, enchant, affinity map |
-| `scripts/core/` | utilities ร่วม 24 ไฟล์ — economy, stat, affinity, buff, event guard, command registry, locale-backed message/confirm, item/time/scoreboard/player helpers, cache, worldLoad |
-| `scripts/database/` | แยกชั้น persistence 5 ไฟล์ — Schema/Cache/Storage/Database/Init **(ไม่ได้ถูก import เข้า entry)** |
+| `scripts/core/` | utilities ร่วม 25 ไฟล์ — economy, stat, affinity, buff, event guard, command registry, locale-backed message/confirm, item/time/scoreboard/player/container helpers, cache, worldLoad |
+| `scripts/database/` | แยกชั้น persistence 5 ไฟล์ — Schema/Cache/Storage/Database/Init (Import เข้า entry ผ่าน `index.js` แล้ว) |
 | `scripts/commands/` | 16 ไฟล์คำสั่ง + `registerCommands.js` (queue/install) |
 | `scripts/systems/` | 19 ระบบหลัก + `systems/quests/` (11 ไฟล์ + UI 5 ไฟล์) |
 | `scripts/ui/` | framework 3 · components 5 · locale 2 · settings 2 |
-| `scripts/test/validate.js` | validator แบบ CommonJS (syntax/import/cycle/duplicate export/safeAsync/เช็ค `getContainerSize`) — ต้องรันผ่าน `mcs test` เพราะ package เป็น `"type": "module"` |
+| `scripts/test/validate.js` | validator แบบ ESM (syntax/import/cycle/duplicate export/safeAsync/`getContainerSize`/`getBankBalance`/player lookup) — รันด้วย `node scripts/test/validate.js` หรือ `mcs test` |
 | `tools/` | `bump-version.mjs`, `build-mcpack.mjs` |
 | `.github/workflows/build.yml` | build + release อัตโนมัติเมื่อ push tag `v*` |
 ## 4. Config
@@ -138,7 +138,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 | ไฟล์ | สิ่งที่ให้ |
 |---|---|
-| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.6.3"` |
+| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.6.5"` |
 | `economyUtils.js` | `getMoney/setMoney/changeMoney/addMoney/removeMoney` (DP `"money"`, clamp ≥0) · `depositToBank/withdrawFromBank` (world `"bank"`, ถอนเกิน clamp + warn) · inventory count/remove/add · `getTagPriceMultiplier` (คูณทุก tag ที่ตรง) · leaderboard `getTopMoney/getMoneyRank` (objective `"prakan_money"`) |
 | `statUtils.js` | จุดเดียวของ 20 key `rpg:*` + `STAT_GROUP` + `getStatBonuses()` (รวม affinity) · สูตร `points × perPoint → clamp → ×1.25 ถ้าคลาสถนัด → +perk` · cache ต่อ tick |
 | `affinityUtils.js` | `affinity:data` / `affinity:afk` · `expToNextLevel = floor(100×level^1.2)` cap 50 · กันฟาร์ม 100/50/25% ตามจำนวน hit ซ้ำ · `calculateStatGrowth` / `calculatePassiveBonuses` |
@@ -161,12 +161,12 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `soundUtils.js` | 12 เสียงจาก `SOUND_CONFIG` + throttle 100ms ต่อ player/sound |
 | `shopUnlocks.js` | player DP `shopUnlocks` + world backup `backup_shop_<id>` แบบบีบอัด `{v:1,r:number[],u:number[]}` ใช้ index จาก `data/items` |
 | `combatState.js` | ตัวกลางกัน cycle: `recordCrit/wasCriticalThisTick/clearCritState` |
-| `Cache.js` | ⚠️ CommonJS (`require`, `module.exports`, `process.env.HOME/storage/cache.json`) ในโปรเจกต์ ESM/Bedrock — ใช้เฉพาะ `shopSystem` |
+| `Cache.js` | ESM + `Map` ในหน่วยความจำ (`Cache.get/set/has/delete/clear`) — ใช้เฉพาะ `shopSystem` |
 
-**จุดเสี่ยงใน core:** `Database` ถูกใช้แบบ bare identifier ใน `actionBarSettings`, `affinityUtils`, `buffManager`, `economyUtils`, `shopUnlocks`, `statUtils` (ไม่มี import/global) · `getContainerSize` ไม่มีคำนิยามเลย แต่ถูกใช้ใน `economyUtils`, `itemUtils` (และ `shopSystem`, `adminEnchant`) · `affinityUtils.addAffinityExp()` มี `const expToNext` แล้ว `expToNext = nextExp` → TypeError ถ้าขึ้น >1 เลเวลในครั้งเดียว · `core/Cache.js` เป็น CommonJS · `worldLoad.onWorldLoad()` ไม่รันทันทีถ้าเรียกหลัง event ผ่านแล้ว && ไม่ await async callback
+**จุดเสี่ยงใน core (ที่เหลือ):** `worldLoad.onWorldLoad()` ไม่รันทันทีถ้าเรียกหลัง event ผ่านแล้ว && ไม่ await async callback · money mirror ใช้ world.scoreboard เป็นแค่ตัวจัดอันดับ ของจริงยังเป็น DP `"money"` · `Database.flush()` ใช้ `system.runInterval()` 100 ticks หลัง worldLoad (ไม่ใช่ `setInterval`) — ดูข้อ 7—
 ## 7. Database / storage keys
 
-> ⚠️ **ชั้นนี้พังในโค้ดปัจจุบัน** — ดู "ปัญหาวิกฤต" ด้านล่าง เอกสารนี้บันทึกสิ่งที่โค้ดพยายามทำ
+> ✅ **ชั้นนี้ทำงานแล้ว (หลัง hotfix v1.6.4/v1.6.5)** — รายการบัคเดิมด้านล่างเก็บไว้เป็นประวัติ อย่าอ่านเป็นสถานะปัจจุบัน
 
 **ไฟล์:** `Init.js` (subscribe spawn/leave) → `Database.js` (facade + dirty flag + autosave) → `Cache.js` (`Map` ต่อ `player.id` + `Set` dirty), `Storage.js` (serialize/migrate), `Schema.js` (schema v1)
 
@@ -180,16 +180,16 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | ผ่าน `Database.get/set` | `money`, `rpg:strAtk`, `rpg:strProj`, `rpg:agiSpd`, `rpg:agiCrit`, `rpg:vitHp`, `rpg:vitRed`, `rpg:strCritDmg`, `rpg:agiEvasion`, `rpg:agiParry`, `rpg:vitBlock`, `rpg:strLifesteal`, `rpg:vitThorn`, `rpg:vitRegen`, `rpg:agiJump`, `rpg:strExecute`, `rpg:points`, `rpg:initialized`, `rpg:level`, `rpg:exp`, `rpg:class`, `uiSettings`, `shopUnlocks`, `prakan_homes`, `questData`, `jobData`, `buffManagerState`, `actionBarSettings`, `affinity:data`, `affinity:afk`, `affinity:growth`, `tpCombatBlockDisabled`, `tpDisabled` | field ใน cache object เดียวกันต่อ player (คนละที่กับ `DEFAULT_SCHEMA.money/level/exp`) |
 | world dynamic property (ไม่ผ่านชั้นนี้) | `bank`, `GlobalMarket`, `menuVisibilityConfig`, `uiNavigationLog` | เรียก `world.getDynamicProperty/setDynamicProperty` ตรง ๆ |
 
-**Flow ที่ออกแบบไว้:** `loadData()` → `Database.get(player, "player:<id>:core")` → `JSON.parse` → `migrate()` → `setCache()` · `Database.set()` → `markDirty()` → `flush()` ทุก 5 วิ (throttle) → `processQueue()` สูงสุด 5 คน/รอบ → `saveData()` → `JSON.stringify` → `Database.set()` · `Init.js` โหลดตอน `playerSpawn` (เฉพาะ `initialSpawn`) และเซฟ + ลบ cache ตอน `playerLeave`
+**Flow ปัจจุบัน:** `Init.js` โหลดตอน `playerSpawn` (เฉพาะ `initialSpawn`) → `Storage.loadData()` อ่าน `player.getDynamicProperty("player:<id>:core")` → `JSON.parse` → `migrate()` → `Database.setCache()` + เคลียร์ dirty (กันเขียนซ้ำตอนเข้าเกม) · `Database.set()` → `markDirty()` → `system.runInterval(Database.flush, 100 ticks)` หลัง worldLoad → `processQueue()` สูงสุด 5 คน/รอบ → `Storage.saveData()` → `player.setDynamicProperty()` → `clearDirty()` · ตอนออกโลกใช้ **`world.beforeEvents.playerLeave`** (player ยัง valid) เซฟแล้วลบ cache — `afterEvents.playerLeave` ให้แค่ `playerId` ใช้เซฟไม่ได้
 
-**ปัญหาวิกฤต (ตรวจด้วย grep ซ้ำแล้ว):**
-1. `Storage.js` ใช้ `Database.get/set` **โดยไม่ import** (มีแค่ `world` ที่ไม่ได้ใช้) → `ReferenceError` ทันทีที่ load/save
-2. `index.js` ไม่ import `database/Init.js` หรือ `Database.js` → ไม่มี spawn/leave handler, ไม่มี `setInterval(Database.flush, 5000)` → ไม่มี autosave
-3. มี ~16 ไฟล์ใช้ `Database.*` แบบ bare โดยไม่ import: `core/economyUtils.js`, `core/statUtils.js`, `core/shopUnlocks.js`, `core/actionBarSettings.js`, `core/buffManager.js`, `core/affinityUtils.js`, `systems/affinitySystem.js`, `systems/jobSystem.js`, `systems/homeSystem.js`, `systems/quests/storage.js`, `systems/tpBankSystem.js`, `ui/settings/uiSettings.js` และอื่น ๆ → เงิน/stat/banned home/quest/affinity จะพังตอนเรียก
-4. **ไม่มีการเรียก `getDynamicProperty`/`setDynamicProperty` ในชั้น database เลย** → แม้ import ครบก็ยังไม่ persist ข้าม session (`saveData` เขียนกลับเข้า cache)
-5. `Init.js` ใช้ `world.getAllPlayers()` โดยไม่ import · `subscribeSafe()` ไม่ครอบ handler ด้วย try/catch
-6. `setCache()` mark dirty ทันทีหลัง load · `processQueue()` ตั้ง `lastFlush` แม้ไม่เซฟสำเร็จ · player offline ถูก drop จาก queue แต่ยัง dirty อยู่
-7. `AGENTS.md` ของ repo อ้าง `import { Database } ...` และการ persist ที่ไม่ตรงกับโค้ดจริง
+**ปัญหาวิกฤตเดิม (แก้แล้วใน 13.5 — เก็บเป็นประวัติ):**
+1. `Storage.js` เคยใช้ `Database.get/set` โดยไม่ import → `ReferenceError`
+2. `index.js` เคยไม่ import `database/Init.js` → ไม่มี spawn/leave handler
+3. ~16 ไฟล์เคยใช้ `Database.*` แบบ bare → เงิน/stat/home/quest/affinity พัง
+4. เคยไม่มี `getDynamicProperty`/`setDynamicProperty` ในชั้น database → ไม่ persist ข้าม session
+5. `setInterval()` ใช้ไม่ได้บน Bedrock → autosave ไม่เริ่ม (ตอนนี้เป็น `system.runInterval()`)
+6. `afterEvents.playerLeave` เซฟไม่ได้ (ตอนนี้เป็น `beforeEvents.playerLeave`)
+7. `setCache()` เคย mark dirty ทันทีหลัง load (ตอนนี้ `clearDirty()` หลัง load)
 ## 8. คำสั่งผู้เล่น (command reference)
 
 ลงทะเบียนผ่าน `definePlayerCommand()` → player-only, ไม่บังคับเปิด cheats · handler ไม่ได้ห่อ `system.run()` รวมศูนย์ (คำสั่งที่แตะ world ต้องเรียกเอง) · ไม่มี field `aliases` — เกมสร้างรูปแบบไม่มี namespace ให้เอง (`prakan:zen` → `/zen`)
@@ -323,15 +323,17 @@ node tools/bump-version.mjs    # หรือ npm run version:sync
 node tools/build-mcpack.mjs    # หรือ npm run build
 ```
 
-- `bump-version.mjs`: อ่าน `package.json.version` (source of truth) → validate `x.y.z` → เขียน `manifest.header.version` + regex แก้ `constants.js:ADDON_VERSION` · **ไม่แตะ `modules[].version`** (ยังค้าง 1.4.43)
+- `bump-version.mjs`: อ่าน `package.json.version` (source of truth) → validate `x.y.z` → เขียน `manifest.header.version` + ทุก `modules[].version` + regex แก้ `constants.js:ADDON_VERSION` (ทั้ง 3 จุดตรงกันแล้ว)
 - `build-mcpack.mjs`: เรียก bump-version ซ้ำ → ลบ/สร้าง `dist/` → แพ็ก `manifest.json` + ทุกไฟล์ใน `scripts/` (ไม่มี resource pack) ด้วย `archiver.ZipArchive`
   - `scripts-economy-v<ver>.mcpack` — full (`ADMIN_FEATURES_ENABLED = true`)
   - `scripts-economy-v<ver>-no-admin.mcpack` — เขียนทับ flag ใน `buildConfig.js` ชั่วคราวแล้วคืนค่าใน close/error/catch
 - `.gitignore`: `*.mcpack`, `dist/`, `node_modules/`, `.DS_Store`
 - **CI** `.github/workflows/build.yml`: trigger push tag `v*` → checkout → setup-node 20 (cache npm) → `npm ci` → `version:sync` → `build` → `softprops/action-gh-release@v2` แนบ `dist/scripts-economy-*.mcpack` + release notes อัตโนมัติ · ไม่ได้ตรวจว่าชื่อ tag ตรงกับ `package.json.version`
 - **กฎ git ของ repo:** ทุก commit ที่ push ต้องมี release tag → `mcs preflight` บังคับให้มี tag `v<version>` (ใช้ `--no-tag` ข้ามได้) · `mcs ship` ทำ preflight+build+verify แต่ไม่ push/tag ให้เอง
-- `npm run lint` โหลดเฉพาะ `scripts/*.js` ระดับบนสุด (ไม่ recursive) — ไม่ครบ 121 ไฟล์; ใช้ `mcs check` / `mcs test` แทน
-## 13. ปัญหาที่พบในโค้ด (ประวัติ — ส่วนใหญ่แก้แล้ว ดู 13.5)
+- `npm run lint` โหลดเฉพาะ `scripts/*.js` ระดับบนสุด (ไม่ recursive) — ไม่ครบ 122 ไฟล์; ใช้ `mcs check` / `mcs test` แทน
+## 13. ปัญหาที่พบในโค้ด (ประวัติ — แก้แล้ว ดู 13.5)
+
+> ข้อ 13.1–13.4 เป็นบันทึก "ก่อนแก้" ทั้งหมด — **ห้ามอ่านเป็นสถานะปัจจุบัน** · สถานะตอนนี้ดูข้อ 1, 7 และ 13.5
 
 ### 13.1 ระดับร้ายแรง — missing import (โมดูลพังตอน evaluate หรือตอนเรียกครั้งแรก)
 
@@ -378,10 +380,19 @@ node tools/build-mcpack.mjs    # หรือ npm run build
 - **syntax:** `economy.js` แก้ `async export const` → `export const` · `marketUi.js` ย้าย import ตลาดจาก `core/economyUtils` ไป `systems/playerMarket` + ลบ duplicate binding ของ `findOnlinePlayerById`
 - **missing import:** เติม `Database` ให้ 13 ไฟล์ · `safeAsync` ให้ 11 ไฟล์ · `subscribeSafe` ให้ `economy.js`/`homeSystem.js` · `world`, `ItemStack`, `EnchantmentType`, `findOnlinePlayerById` ให้ `playerMarket.js`/`tpBankSystem.js` · `addLog` เปิด export จริง
 - **helper ใหม่:** `core/containerUtils.js` (`getContainerSize`) + `getBankBalance()` ใน `economyUtils.js` — ใช้ `getBankBalance()` กับ `withdrawFromBank()` แทน `clearBankBalance()` ตอน admin เบิกเงิน
-- **persistence:** `database/Storage.js` อ่าน/เขียน player dynamic property ตรง ๆ (ตัด cycle Database ↔ Storage) · `database/Init.js` ใช้ named import + `world` fallback · `scripts/index.js` import `./database/Init` · `Database.load()` เคลียร์ dirty หลังโหลด
+- **persistence (v1.6.4):** `database/Storage.js` อ่าน/เขียน player dynamic property ตรง ๆ (ตัด cycle Database ↔ Storage) · `database/Init.js` ใช้ named import · `scripts/index.js` import `./database/Init` · `Database.load()` เคลียร์ dirty หลังโหลด (ต่อมา v1.6.5 แก้ timer/event shape — ดู 13.6)
 - **validator:** เปลี่ยน `scripts/test/validate.js` เป็น ESM (ไม่มี CommonJS) · ตัด comment ก่อนหา import (cycle 3 รอบที่เป็น false positive หาย) · แก้ regex `player lookup` (`\b` ใน template literal) · ตรวจ `node:*` เป็น external · รายงานชื่อไฟล์ที่ failing · นับ `export { ... }` ซ้ำด้วย
 - **logic อื่น:** `affinityUtils.addAffinityExp()` ใช้ `let expToNext` · `quests/events.js` ใช้ `resolveLastAttacker()` · `progression.payReward()` จ่าย fallback เงินเมื่อไม่มีอาชีพ/bridge · `bountyUi` อ่านข้อมูลใหม่ตอนกดยืนยัน · `manifest.modules[].version` sync ตาม `package.json` · `core/Cache.js` เป็น ESM
 - **ผลตรวจหลังแก้:** `mcs check` 0 error/0 warning · `mcs test` 122 ไฟล์ ALL CHECKS PASSED · โหลด `scripts/index.js` ผ่าน stub `@minecraft/server` สำเร็จ (จับ duplicate export `addLog` เจออีกชั้น)
+
+### 13.6 hotfix v1.6.5 — สิ่งที่ audit เจอเพิ่ม (validator ไม่ครอบ)
+
+- **persistence จริงใน Bedrock:** `Database.js` เปลี่ยน `setInterval()` → `system.runInterval(..., 100 ticks)` (Bedrock ไม่มี global timer) · `Init.js` เปลี่ยนเซฟตอนออกจาก `afterEvents.playerLeave` → **`world.beforeEvents.playerLeave`** (afterEvents ให้แค่ `playerId` เซฟไม่ได้ แล้ว `clear()` จะลบ dirty cache ทิ้ง)
+- **market watch alert:** `notifyWatchers()` กรอง key ที่ขึ้นต้น `WATCH_ALERTS_KEY_PREFIX` ออกก่อน (prefix `market_watch_` กินทั้งสองแบบ → เคยสร้าง key ซ้อน `market_watch_alerts_alerts_<id>` ทุกครั้งที่มีของลงขาย)
+- **tick loop:** `affinitySystem.js` และ `statSystem.js` เอา `tickCounter % CHECK_INTERVAL_TICKS` ซ้อนออก เพราะ `runInterval` รันทุก 20 ticks อยู่แล้ว (เดิม refresh จริง 20 วินาที) · คง modulo สำหรับ health-boost/cap ที่ตั้งใจให้ช้ากว่า
+- **locale:** `tpBankSystem.js` ใช้ `tp.combatBlockEnabledMessage` (เดิมพิมพ์ `commit...` → โชว์ raw key)
+- **dead code:** ลบ no-op `start()`/`startAutosave()` ใน `database/Cache.js`, `splitAndSave()` ใน `Storage.js`, `affinityCache` ที่ไม่เคยถูก populate · แก้ comment admin bank ให้ตรงกับพฤติกรรม "เบิกทั้งธนาคาร"
+- **docs:** reconcile ARCHITECTURE ทุก section ที่ยังอ้าง 121 ไฟล์/1.6.3/CommonJS/`Database` bare/ไม่มี Init import ให้เป็นประวัติในข้อ 13.1–13.4
 ## 14. แนวทางเพิ่มฟีเจอร์
 
 - **ไอเทมขาย:** เพิ่มใน `data/items.js` → `RAW_ITEMS` `{sellPrice, category, icon}` (buyPrice คำนวณอัตโนมัติ ×1.4) + ต้องมี category ใน `data/shops.js`

@@ -13,7 +13,7 @@ Git remote: `origin` → `github.com/castermisaki11/scripts-economy`
 ```bash
 npm run version:sync   # sync version: package.json → manifest.json + constants.js
 npm run build          # creates dist/*.mcpack (full + no-admin)
-npm run lint           # loads all JS files to check syntax
+npm run lint           # โหลดเฉพาะ scripts/*.js ระดับบนสุด (ไม่ recursive — ใช้ mcs check/test แทน)
 ```
 
 ## .mcpack packaging
@@ -225,7 +225,7 @@ form.body(t("shop.buy.balance", { balance: getMoney(player) }));
 
 **ทดสอบ:**
 1. `node --check <file>` — เช็ค syntax (เชื่อถือได้กว่า lint)
-2. `npm run lint` — โหลดทุกไฟล์
+2. `npm run lint` — โหลดเฉพาะไฟล์ใน `scripts/` ระดับบนสุด (ใช้ `mcs check`/`mcs test` สำหรับทุกไฟล์)
 3. `npm run version:sync && npm run build` — build .mcpack
 4. Import .mcpack ใน Minecraft → เช็ค Output Log
 
@@ -275,5 +275,5 @@ Database.update(player, "money", (old) => old + delta);
 
 ## Known issues / past bugs
 - **UIFramework.js safeAsync missing `);`** — ทุกฟังก์ชันที่ห่อด้วย `safeAsync(async (...) => { ... })` ต้องปิดด้วย `});` ไม่ใช่แค่ `}` — ถ้าหาย `);` จะ error `SyntaxError: expecting ','` ตอน load ใน Minecraft (v1.4.43 พบ bug นี้)
-- **`npm run lint` ไม่ cover ทุก error** — lint ใช้ dynamic import ซึ่งไม่ detect syntax บางชนิด ให้เช็คด้วย `node --check <file>` ด้วยเสมอ
+- **`npm run lint` ไม่ cover ทุก error** — lint โหลดแค่ `scripts/*.js` ระดับบนสุด (ไม่ recursive) และใช้ dynamic import ซึ่งไม่ detect syntax บางชนิด ให้ใช้ `mcs check`/`mcs test` หรือ `node --check <file>` แทน
 - **version sync ต้องทำทุกครั้ง** — ถ้าแก้ version ใน `package.json` แล้วลืม `npm run version:sync` manifest.json กับ constants.js จะไม่ตรงกัน → addon โหลดผิดเวอร์ชัน
