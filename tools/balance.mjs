@@ -14,8 +14,11 @@
 import { expToNext, addExp } from "../scripts/core/levelUtils.js";
 import { STAT_CONFIG } from "../scripts/config/statConfig.js";
 import { JOB_CONFIG } from "../scripts/config/jobConfig.js";
+import { collectGearModifiers, sumGearModifier } from "../scripts/core/gearAffixes.js";
+import { WEAPON_AFFINITY_MAP, ARMOR_AFFINITY_MAP } from "../scripts/data/affinityItems.js";
 
 const MAX_LEVEL = 150;
+const MAX_JOB_LEVEL = JOB_CONFIG.LEVEL.MAX_LEVEL;
 const SHOW_ALL = process.argv.includes("--all");
 
 /**
@@ -37,18 +40,30 @@ const CHECKPOINTS = [
   [100, 60],
   [150, 68],
 ];
+// Job: reward ต่อแอคชันใน data/jobs.js อยู่ที่ 1-12 EXP — สมมติ 20 แอคชัน/นาที
+// × ~3 EXP เฉลี่ย = 60 EXP/นาที (ไม่นับ VIP 2.25x / EXP_RATE)
+const JOB_XP_PER_MINUTE = 60;
+const JOB_CHECKPOINTS = [
+  [1, 3],
+  [5, 3.7],
+  [10, 4.8],
+  [25, 10.8],
+  [MAX_JOB_LEVEL, 41.4],
+];
 const TOLERANCE = 0.2; // ±20% ของเป้า
 
-function targetMinutes(level) {
-  for (let i = 1; i < CHECKPOINTS.length; i++) {
-    const [hiLevel, hiMin] = CHECKPOINTS[i];
+function interpolateMinutes(checkpoints, level) {
+  for (let i = 1; i < checkpoints.length; i++) {
+    const [hiLevel, hiMin] = checkpoints[i];
     if (level > hiLevel) continue;
-    const [loLevel, loMin] = CHECKPOINTS[i - 1];
+    const [loLevel, loMin] = checkpoints[i - 1];
     const t = (level - loLevel) / (hiLevel - loLevel);
     return loMin + t * (hiMin - loMin);
   }
-  return CHECKPOINTS[CHECKPOINTS.length - 1][1];
+  return checkpoints[checkpoints.length - 1][1];
 }
+
+const targetMinutes = (level) => interpolateMinutes(CHECKPOINTS, level);
 
 const fmt = (n) => Math.round(n).toLocaleString("en-US");
 const sampleLevels = new Set([1, 2, 5, 10, 25, 50, 100, 150]);
@@ -100,14 +115,60 @@ if (advanced.level !== 6 || advanced.levelsGained.length !== 1 || advanced.exp !
 
 console.log(`\nEXP สะสมถึง Lv150: ${fmt(cumulative)} · แต้มฟรีสะสม: ${STAT_CONFIG.STARTING_POINTS + (MAX_LEVEL - 1) * STAT_CONFIG.LEVEL.POINTS_PER_LEVEL}`);
 
-// Job/affinity ใช้คนละเส้นโค้ง — แจ้งเตือนอย่างเดียว (ยังไม่ได้ปรับในรอบนี้)
-const jobTo50 = Array.from({ length: 49 }, (_, i) =>
-  Math.round(JOB_CONFIG.LEVEL.BASE_EXP * Math.pow(JOB_CONFIG.LEVEL.GROWTH, i))
-).reduce((a, b) => a + b, 0);
-console.log(`[note] Job Lv50 ต้องการ EXP สะสม ~${fmt(jobTo50)} (เติบโต ${JOB_CONFIG.LEVEL.GROWTH}x/เลเวล) แต่ reward ต่อแอคชันอยู่ที่ 1-12 EXP — เส้นนี้ยังไม่ได้จูน`);
+// Job — เส้นโค้งต่างหาก (cap 50) ตรวจแยกชุดเพราะแหล่ง EXP คนละแบบ
+console.log("\nJob pacing (cap 50, สมมติ 60 EXP/นาที):");
+console.log("level | EXP ต่อเลเวล | นาที/เลเวล | เป้า | ผล");
+let jobCumulative = 0;
+for (let level = 1; level <= MAX_JOB_LEVEL; level++) {
+  const need = Math.round(JOB_CONFIG.LEVEL.BASE_EXP * Math.pow(JOB_CONFIG.LEVEL.GROWTH, level - 1));
+  jobCumulative += need;
+  const minutes = need / JOB_XP_PER_MINUTE;
+  const target = interpolateMinutes(JOB_CHECKPOINTS, level);
+  const ok = need > 0 && Math.abs(minutes - target) / target <= TOLERANCE;
+  if (!ok) failures++;
+  if (SHOW_ALL || sampleLevels.has(level)) {
+    console.log(
+      `${String(level).padStart(5)} | ${fmt(need).padStart(12)} | ${minutes.toFixed(1).padStart(10)} | ` +
+        `${target.toFixed(1).padStart(4)} | ${ok ? "OK" : "FAIL"}`
+    );
+  }
+}
+console.log(`EXP สะสมถึง Job Lv${MAX_JOB_LEVEL}: ${fmt(jobCumulative)}`);
+
+// Gear affix — equipping/unequipping ทุก item ต้องคืน derived stats เท่าเดิม
+// และลบตาม source id เท่านั้น (ไม่ลบด้วย value ที่ซ้ำกัน)
+console.log("\nGear affix invariant (source-id):");
+const fakePlayer = (equipment) => ({
+  getComponent: (name) =>
+    name === "minecraft:equippable" ? { getEquipment: (slot) => equipment[slot] } : null,
+});
+const allGearIds = [...Object.keys(WEAPON_AFFINITY_MAP), ...Object.keys(ARMOR_AFFINITY_MAP)];
+let gearFailures = 0;
+for (const typeId of allGearIds) {
+  const slot = WEAPON_AFFINITY_MAP[typeId] ? "Mainhand" : "Head";
+  const on = collectGearModifiers(fakePlayer({ [slot]: { typeId } }));
+  const off = collectGearModifiers(fakePlayer({}));
+  const sourceOk = on.length > 0 && on.every((m) => m.source === `${slot}:${typeId}` && m.value > 0);
+  const restored = on.every((m) => sumGearModifier(off, m.stat) === 0);
+  if (!sourceOk || !restored) {
+    console.error(`  FAIL ${typeId}: sourceOk=${sourceOk} restored=${restored}`);
+    gearFailures++;
+  }
+}
+// ถอด 1 ชิ้นต้องไม่กระทบอีกชิ้นที่ยังสวมอยู่
+const twoItems = { Mainhand: { typeId: "minecraft:netherite_sword" }, Head: { typeId: "minecraft:netherite_helmet" } };
+const before = collectGearModifiers(fakePlayer(twoItems));
+const after = collectGearModifiers(fakePlayer({ Head: twoItems.Head }));
+const untouched = after.every((m) => before.some((b) => b.source === m.source && b.value === m.value));
+if (!untouched || after.some((m) => m.source.startsWith("Mainhand:"))) {
+  console.error("  FAIL source removal: ถอดอาวุธกระทบ mod ของเกราะ");
+  gearFailures++;
+}
+failures += gearFailures;
+console.log(`  ตรวจ ${allGearIds.length} item + source-isolation → ${gearFailures === 0 ? "OK" : `${gearFailures} FAIL`}`);
 
 if (failures > 0) {
   console.error(`\nBALANCE FAIL — ${failures} level(s) นอกเป้า ±${TOLERANCE * 100}%`);
   process.exit(1);
 }
-console.log(`\nBALANCE OK — ทุกเลเวล 1-${MAX_LEVEL} อยู่ในเป้า ±${TOLERANCE * 100}%`);
+console.log(`\nBALANCE OK — User 1-${MAX_LEVEL}, Job 1-${MAX_JOB_LEVEL} อยู่ในเป้า ±${TOLERANCE * 100}% · gear source-id ถูกต้อง`);

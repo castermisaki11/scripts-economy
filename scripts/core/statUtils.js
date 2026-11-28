@@ -22,6 +22,7 @@ import { system } from "@minecraft/server";
 import { subscribeSafe } from "./eventGuard";
 import { Database } from "../database/Database";
 import { getAffinityBonuses } from "../systems/affinitySystem";
+import { collectGearModifiers, sumGearModifier } from "./gearAffixes";
 
 // Per-player per-tick cache
 const statBonusCache = new Map();
@@ -162,6 +163,11 @@ export function getStatBonuses(player) {
 
   const perks = classId ? (STAT_CONFIG.CLASS.PERKS[classId] ?? {}) : {};
 
+  // v1.6.7: affix จากของที่สวมอยู่ — recompute ตาม source (`slot:typeId`)
+  // ทุกครั้ง ไม่เขียนทับ base stat → ถอดของออกค่ากลับมาเท่าเดิมเป๊ะ
+  const gearMods = collectGearModifiers(player);
+  const gear = (stat) => sumGearModifier(gearMods, stat);
+
   // Affinity bonuses (from affinitySystem.js)
   const affinityBonuses = getAffinityBonuses(player);
   const statGrowth = {
@@ -171,14 +177,15 @@ export function getStatBonuses(player) {
   };
 
   const result = {
-    attackDamageBonus: bonus("strAtk", STAT_CONFIG.STR_ATK, "ATTACK_DAMAGE_PER_POINT"),
-    projectileDamageBonus: bonus("strProj", STAT_CONFIG.STR_PROJ, "PROJECTILE_DAMAGE_PER_POINT"),
+    attackDamageBonus: bonus("strAtk", STAT_CONFIG.STR_ATK, "ATTACK_DAMAGE_PER_POINT") + gear("attackDamage"),
+    projectileDamageBonus: bonus("strProj", STAT_CONFIG.STR_PROJ, "PROJECTILE_DAMAGE_PER_POINT") + gear("projectileDamage"),
     movementSpeedBonus: bonus("agiSpd", STAT_CONFIG.AGI_SPD, "MOVEMENT_SPEED_PER_POINT"),
     criticalChanceBonus:
       bonus("agiCrit", STAT_CONFIG.AGI_CRIT, "CRITICAL_CHANCE_PER_POINT") +
-      (perks.criticalChanceBonusPercent ?? 0),
-    maxHealthBonus: bonus("vitHp", STAT_CONFIG.VIT_HP, "MAX_HEALTH_PER_POINT"),
-    damageReductionBonus: bonus("vitRed", STAT_CONFIG.VIT_RED, "DAMAGE_REDUCTION_PER_POINT"),
+      (perks.criticalChanceBonusPercent ?? 0) +
+      gear("criticalChance"),
+    maxHealthBonus: bonus("vitHp", STAT_CONFIG.VIT_HP, "MAX_HEALTH_PER_POINT") + gear("maxHealth"),
+    damageReductionBonus: bonus("vitRed", STAT_CONFIG.VIT_RED, "DAMAGE_REDUCTION_PER_POINT") + gear("damageReduction"),
     criticalDamageBonus: bonus("strCritDmg", STAT_CONFIG.STR_CRITDMG, "CRITICAL_DAMAGE_PER_POINT"),
     evasionChanceBonus: bonus("agiEvasion", STAT_CONFIG.AGI_EVASION, "EVASION_CHANCE_PER_POINT"),
     parryChanceBonus: bonus("agiParry", STAT_CONFIG.AGI_PARRY, "PARRY_CHANCE_PER_POINT"),

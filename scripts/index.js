@@ -10,6 +10,7 @@ import "./systems/playerLevel";
 import "./systems/combatAttributes";
 import "./systems/affinitySystem";
 import "./systems/effectResetOnJoinLeave";
+import "./systems/mobScaling";
 import "./commands/registerCommands";
 
 import { world } from "@minecraft/server";

@@ -14,13 +14,17 @@ Git remote: `origin` → `github.com/castermisaki11/scripts-economy`
 npm run version:sync   # sync version: package.json → manifest.json + constants.js
 npm run build          # creates dist/*.mcpack (full + no-admin)
 npm run lint           # โหลดเฉพาะ scripts/*.js ระดับบนสุด (ไม่ recursive — ใช้ mcs check/test แทน)
-npm run balance        # ตรวจจังหวะ EXP/นาทีต่อเลเวลของ User Level (1-150, ไม่มี cap)
+npm run balance        # ตรวจ User 1-150 + Job 1-50 + gear affix source-id
 ```
 
 ## Level pacing
 - User Level **ไม่มี cap** · `expToNext = floor(BASE_EXP × level^EXPONENT)` = `300 × L` (v1.6.6)
 - เป้าหมาย (สมมติ XP/นาที = `100 + 4×level`): ~3 นาทีที่ Lv1, ~21 ที่ Lv10, ~50 ที่ Lv50, ~60 ที่ Lv100 → เช็คด้วย `npm run balance` (±20%) ทุกครั้งที่แก้ `BASE_EXP`/`EXPONENT`/`mobExpTable.js`/`questConfig.js`
-- Job/affinity ใช้เส้นโค้งต่างกัน (1.15×/เลเวล cap 50 และ L^1.2) — `npm run balance` แจ้งเตือนอย่างเดียว ยังไม่ได้จูน
+- Job ถูกจูน v1.6.7 → `180×1.055^(L-1)` cap 50 (~3 นาที Lv1, ~41 ที่ Lv50, รวม ~44k EXP) · affinity ยังใช้ L^1.2 cap 50
+- `npm run balance` ตรวจทั้ง User/Job ±20% + ทดสอบ equip/unequip ทุก item ว่ากลับมาเท่าเดิมตาม source id
+- เควสจ่าย EXP เลvel ผู้เล่นจาก `reward.exp` (ตาม difficulty) ไม่ใช่ค่าคงที่ 20
+- มอนสเตอร์สเกลตาม **level band ของพื้นที่** (`config/mobScalingConfig.js`) ไม่ตามเลเวลผู้เล่นตรง ๆ — บอสใน `EXP_OVERRIDES` ไม่ถูกสเกล
+- Affix ของของที่สวมอยู่คำนวณใหม่ตาม source `slot:typeId` (`core/gearAffixes.js`) — ถอดของ = โบนัสหายทันที
 
 ## .mcpack packaging
 `npm run build` produces 2 files in `dist/`:
@@ -267,6 +271,8 @@ Database.update(player, "money", (old) => old + delta);
 | Level | `systems/playerLevel.js` | EXP → Level-up + stat points |
 | Combat | `systems/combatAttributes.js` | Damage formula |
 | Affinity | `systems/affinitySystem.js` | Weapon/armor mastery |
+| MobScaling | `systems/mobScaling.js` | สเกล HP/damage ของมอนสเตอร์ตาม level band ของพื้นที่ |
+| GearAffix | `core/gearAffixes.js` | โบนัสจากของที่สวมอยู่ แบบ source-id (recompute) |
 | AutoCollect | `systems/autoCollect.js` | Auto-collect drops + XP vacuum |
 | Scoreboard | `systems/scoreboard.js` | Leaderboard display |
 

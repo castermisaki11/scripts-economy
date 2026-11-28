@@ -98,10 +98,13 @@ export function grantQuestReward(player, data, quest) {
   checkAchievementsForStat(player, data, "questsCompleted");
   checkAchievementsForStat(player, data, "moneyRewardEarned");
 
-  // v1.4.0: เควสสำเร็จให้ EXP เลเวลผู้เล่น — addPlayerExp() แตะเฉพาะ rpg:*
-  // props + money ไม่วนกลับเข้า questData (ไม่มี re-entrancy กับ
-  // advanceQuests() ที่กำลังรันอยู่)
-  addPlayerExp(player, STAT_CONFIG.LEVEL.EXP_PER_QUEST);
+  // v1.6.7: EXP เลเวลผู้เล่นต้องตาม "เควสที่ทำ" เหมือนเงิน/exp อาชีพ —
+  // เดิมใช้ EXP_PER_QUEST คงที่ 20 ทุกเควส ทำให้ difficulty (easy→epic ×1..5.5)
+  // ไม่มีความหมายกับ User Level เลยช่วงท้าย ตอนนี้ใช้ reward.exp ที่ generation.js
+  // คูณ difficulty ไว้แล้ว (bounty 20-150, daily/weekly 15-60 × multiplier)
+  // fallback เฉพาะเควสข้อมูลเก่าที่ไม่มี field exp
+  const playerExp = Math.max(0, Math.floor(quest.reward?.exp ?? STAT_CONFIG.LEVEL.EXP_PER_QUEST));
+  addPlayerExp(player, playerExp);
 }
 
 // ใช้กับ Achievement เท่านั้น (checkAchievementsForStat()) — จ่ายรางวัลผ่าน

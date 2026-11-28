@@ -21,3 +21,5 @@ export {
   SOUND_CONFIG
 } from "./uiConfig";
 export { MENU_TOGGLE_GROUPS } from "./menuToggleConfig";
+export { MOB_SCALING_CONFIG } from "./mobScalingConfig";
+export { GEAR_AFFIX_CONFIG } from "./gearAffixConfig";
