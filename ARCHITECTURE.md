@@ -45,7 +45,7 @@
 Minecraft Bedrock **behavior pack** แบบ Script API ล้วน ๆ (ES modules ไม่มี transpile/bundler) ให้เศรษฐกิจครบชุด: เงิน/ธนาคารกลาง ร้านซื้อ-ขาย ตลาดผู้เล่น อาชีพ คลาส/สเตตัส 3 ระบบเลเวล เควส 4 แบบ (Bounty/Daily/Weekly/Chain) + Achievement, บ้าน/วาป, เก็บของอัตโนมัติ, สแกนแร่, ระบบ admin
 
 - **Entry:** `manifest.json` → `scripts/index.js` · dependencies `@minecraft/server 2.9.0`, `@minecraft/server-ui 2.1.0`, `min_engine_version [1,26,40]`, capability `script_eval`
-- **version:** `package.json` → `1.6.7` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
+- **version:** `package.json` → `1.6.8` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
 - **currency:** DP `"money"` ต่อ player + world DP `"bank"` (ภาษีทุกแหล่งเข้าธนาคารกลาง) + scoreboard objective `"prakan_money"` สำหรับ leaderboard
 - **UI:** หนังสือ `minecraft:paper` nameTag `ZEN` + คำสั่ง `prakan:*` 34 คำสั่ง (build no-admin เหลือ 30) · ทุกข้อความผ่าน `t()` locale ภาษาไทย
 - **Build:** `node tools/build-mcpack.mjs` → `dist/*.mcpack` 2 แบบ — full กับ no-admin (ต่างกันแค่ `ADMIN_FEATURES_ENABLED` ถูก rewrite ชั่วคราว)
@@ -72,7 +72,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 - **ลำดับ load-bearing:** `registerCommands` ต้องมาหลัง `mainUi` · ทุกไฟล์คำสั่งต้อง `definePlayerCommand()` ก่อน `installCommands()` เพราะ `installed` guard ทำให้เรียกซ้ำไม่มีผล
 - **startup event:** registry ทำ `registerEnum(name, values)` ทุกตัวก่อน `registerCommand` แล้ว try/catch ต่อคำสั่ง (`[Commands] registered <name>` / `FAILED ...`)
-- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.6.7[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
+- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.6.8[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
 - **subscribeSafe** (`core/eventGuard.js`) ใช้เฉพาะ `world.afterEvents[*]`: ลองชื่อ event ตาม array (เช่น `BLOCK_BREAK_EVENTS = ["playerBlockBreak","playerBreakBlock"]`) แล้ว warn ถ้าไม่มี · `system.beforeEvents.startup` subscribe ตรง ๆ
 - `index.js` import `./database/Init` แล้ว → มี playerSpawn (โหลด) + `beforeEvents.playerLeave` (เซฟก่อนออก) ของชั้น database (ดูข้อ 7)
 ## 3. แผนที่โฟลเดอร์
@@ -138,7 +138,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 | ไฟล์ | สิ่งที่ให้ |
 |---|---|
-| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.6.7"` |
+| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.6.8"` |
 | `economyUtils.js` | `getMoney/setMoney/changeMoney/addMoney/removeMoney` (DP `"money"`, clamp ≥0) · `depositToBank/withdrawFromBank` (world `"bank"`, ถอนเกิน clamp + warn) · inventory count/remove/add · `getTagPriceMultiplier` (คูณทุก tag ที่ตรง) · leaderboard `getTopMoney/getMoneyRank` (objective `"prakan_money"`) |
 | `statUtils.js` | จุดเดียวของ 20 key `rpg:*` + `STAT_GROUP` + `getStatBonuses()` (รวม affinity) · สูตร `points × perPoint → clamp → ×1.25 ถ้าคลาสถนัด → +perk` · cache ต่อ tick |
 | `affinityUtils.js` | `affinity:data` / `affinity:afk` · `expToNextLevel = floor(100×level^1.2)` cap 50 · กันฟาร์ม 100/50/25% ตามจำนวน hit ซ้ำ · `calculateStatGrowth` / `calculatePassiveBonuses` |
@@ -410,6 +410,10 @@ node tools/balance.mjs         # หรือ npm run balance — User 1-150 + J
 - **Mob level band:** config ใหม่ `mobScalingConfig.js` + system `mobScaling.js` — สเกล attack_damage และ health_boost ตาม dimension/Y (surface/cave/deep dark/nether/end, ×1.0–3.0) ไม่ตามผู้เล่นตรง ๆ · กันซ้ำด้วย tag `rpg_tier_*` · ข้ามบอสใน `EXP_OVERRIDES`
 - **Item affix source-id:** config `gearAffixConfig.js` + core `gearAffixes.js` — อ่าน equip slot (Mainhand/Offhand/4 armor) → tier ตามวัสดุ → modifier พร้อม `source = <slot>:<typeId>` · `statUtils.getStatBonuses()` รวมโบนัสแบบ sum ต่าง layer ไม่เขียนทับ base · ถอดของ = recompute ทำให้ค่าเดิมกลับมาเป๊ะ
 - **ตรวจจริง:** `npm run balance` → User 1–150, Job 1–50 ผ่าน + equip/unequip 51 item และ source-isolation ผ่าน · `mcs check` 0/0 · stub-load `index.js` ผ่าน
+
+### 13.9 v1.6.8 — ซ่อนพาร์ติเคิล effect ของ mob
+- `mobScaling.js` ส่ง `showParticles:false` ให้ `entity.addEffect("health_boost", ...)` → mob ได้ stat จาก level band โดยไม่มีควัน/พาร์ติเคิลโชว์
+- ไม่เปลี่ยนเงื่อนไขการสเกล (band/tag/boss exclusion เหมือน v1.6.7) · `mcs check` 0/0 + stub-load ผ่าน
 ## 14. แนวทางเพิ่มฟีเจอร์
 
 - **ไอเทมขาย:** เพิ่มใน `data/items.js` → `RAW_ITEMS` `{sellPrice, category, icon}` (buyPrice คำนวณอัตโนมัติ ×1.4) + ต้องมี category ใน `data/shops.js`

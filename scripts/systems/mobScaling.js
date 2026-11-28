@@ -55,7 +55,11 @@ export function scaleMob(entity) {
   const amplifier = healthAmplifier(band.multiplier);
   if (amplifier > 0 && typeof entity.addEffect === "function") {
     try {
-      entity.addEffect("health_boost", MOB_SCALING_CONFIG.EFFECT_DURATION_TICKS, { amplifier });
+      // showParticles:false — ได้ stat จาก effect โดยไม่มีควัน/พาร์ติเคิลรบกวน
+      entity.addEffect("health_boost", MOB_SCALING_CONFIG.EFFECT_DURATION_TICKS, {
+        amplifier,
+        showParticles: false,
+      });
     } catch {
       // effect ไม่ได้ = ยังสเกล damage อยู่ ไม่ทำให้โมดูลพัง
     }

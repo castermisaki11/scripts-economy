@@ -1,4 +1,4 @@
-# Scripts Economy v1.6.7
+# Scripts Economy v1.6.8
 
 Minecraft Bedrock Economy Addon (Script API) — เงิน/ร้านค้า/ตลาด/อาชีพ/เควส/สเตตัส/บ้าน/วาป ครบในแอดออนเดียว
 
