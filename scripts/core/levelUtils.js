@@ -6,12 +6,13 @@
 // เดียวของสูตร
 //
 // expToNext(level) = floor(BASE_EXP * level^EXPONENT)
-//   Lv1 -> 100, Lv2 -> 282, Lv3 -> 519, ... (ยิ่งสูงยิ่งช้าแบบ RPG ทั่วไป)
+//   ค่าปัจจุบัน BASE_EXP=300, EXPONENT=1.0 → Lv1 300, Lv2 600, Lv3 900
+//   (ไม่มี cap — tools/balance.mjs ตรวจว่านาทีต่อเลเวลยังอยู่ในเป้า)
 // addExp() คืนผลหลังใส่ EXP: เลื่อนหลายเลเวลในครั้งเดียวได้ (loop) พร้อม
 //   รายการเลเวลที่ขึ้น เพื่อให้ caller จ่ายรางวัลแต้ม/milestone ต่อได้ถูกต้อง
 // =========================
 
-import { STAT_CONFIG } from "../config/statConfig";
+import { STAT_CONFIG } from "../config/statConfig.js";
 
 /** EXP ขั้นต่ำที่ต้องสะสมเพิ่มเพื่อขึ้นจาก level นี้ (level >= 1) */
 export function expToNext(level) {

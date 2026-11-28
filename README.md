@@ -1,4 +1,4 @@
-# Scripts Economy v1.6.5
+# Scripts Economy v1.6.6
 
 Minecraft Bedrock Economy Addon (Script API) — เงิน/ร้านค้า/ตลาด/อาชีพ/เควส/สเตตัส/บ้าน/วาป ครบในแอดออนเดียว
 
@@ -12,4 +12,5 @@ bash termux/Tools/mcs/mcs check .          # ตรวจ repo
 bash termux/Tools/mcs/mcs test .           # รัน validator (ESM)
 bash termux/Tools/mcs/mcs build .          # check+test → dist/*.mcpack
 bash termux/Tools/mcs/mcs verify-release . # ตรวจ zip
+npm run balance                     # ตรวจจังหวะเลเวลผู้เล่น (level 1-150)
 ```

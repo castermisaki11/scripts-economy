@@ -14,7 +14,13 @@ Git remote: `origin` → `github.com/castermisaki11/scripts-economy`
 npm run version:sync   # sync version: package.json → manifest.json + constants.js
 npm run build          # creates dist/*.mcpack (full + no-admin)
 npm run lint           # โหลดเฉพาะ scripts/*.js ระดับบนสุด (ไม่ recursive — ใช้ mcs check/test แทน)
+npm run balance        # ตรวจจังหวะ EXP/นาทีต่อเลเวลของ User Level (1-150, ไม่มี cap)
 ```
+
+## Level pacing
+- User Level **ไม่มี cap** · `expToNext = floor(BASE_EXP × level^EXPONENT)` = `300 × L` (v1.6.6)
+- เป้าหมาย (สมมติ XP/นาที = `100 + 4×level`): ~3 นาทีที่ Lv1, ~21 ที่ Lv10, ~50 ที่ Lv50, ~60 ที่ Lv100 → เช็คด้วย `npm run balance` (±20%) ทุกครั้งที่แก้ `BASE_EXP`/`EXPONENT`/`mobExpTable.js`/`questConfig.js`
+- Job/affinity ใช้เส้นโค้งต่างกัน (1.15×/เลเวล cap 50 และ L^1.2) — `npm run balance` แจ้งเตือนอย่างเดียว ยังไม่ได้จูน
 
 ## .mcpack packaging
 `npm run build` produces 2 files in `dist/`:

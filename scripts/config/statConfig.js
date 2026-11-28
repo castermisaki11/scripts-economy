@@ -56,8 +56,13 @@ export const STAT_CONFIG = {
     // EXP_PER_SELL ถูกถอดออก (v1.4.6) — การขายของคือ "การหาเงิน" ไม่ให้ EXP
     // RPG แล้ว; EXP มาจากเควส/kill/ขุด เท่านั้น
     EXP_PER_QUEST: 20,
-    BASE_EXP: 100,
-    EXPONENT: 0.9,
+    // v1.6.6: ปรับช้าลงและไม่จำกัดเลเวลผู้เล่น — เดิม 100×L^0.9 ทำให้
+    // Lv1 ใช้แค่ ~1 นาที (และยิ่งเลเวลสูงยิ่ง "เร็วขึ้น" เพราะ exponent < 1)
+    // เปลี่ยนเป็น 300×L → Lv1 ≈3 นาที, Lv50 ≈50 นาที, Lv100 ≈60 นาที
+    // เมื่อ XP/นาทีเพิ่มตาม level (มอนสเตอร์/บอส/เควสแรงขึ้น) — เป้าถูกตรวจ
+    // ด้วย `npm run balance` (tools/balance.mjs) ทุก level 1–150
+    BASE_EXP: 300,
+    EXPONENT: 1.0,
     POINTS_PER_LEVEL: 1,
     MILESTONE_EVERY: 10,
     MILESTONE_MONEY: 10000

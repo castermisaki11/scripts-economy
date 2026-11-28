@@ -45,7 +45,7 @@
 Minecraft Bedrock **behavior pack** แบบ Script API ล้วน ๆ (ES modules ไม่มี transpile/bundler) ให้เศรษฐกิจครบชุด: เงิน/ธนาคารกลาง ร้านซื้อ-ขาย ตลาดผู้เล่น อาชีพ คลาส/สเตตัส 3 ระบบเลเวล เควส 4 แบบ (Bounty/Daily/Weekly/Chain) + Achievement, บ้าน/วาป, เก็บของอัตโนมัติ, สแกนแร่, ระบบ admin
 
 - **Entry:** `manifest.json` → `scripts/index.js` · dependencies `@minecraft/server 2.9.0`, `@minecraft/server-ui 2.1.0`, `min_engine_version [1,26,40]`, capability `script_eval`
-- **version:** `package.json` → `1.6.4` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
+- **version:** `package.json` → `1.6.6` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
 - **currency:** DP `"money"` ต่อ player + world DP `"bank"` (ภาษีทุกแหล่งเข้าธนาคารกลาง) + scoreboard objective `"prakan_money"` สำหรับ leaderboard
 - **UI:** หนังสือ `minecraft:paper` nameTag `ZEN` + คำสั่ง `prakan:*` 34 คำสั่ง (build no-admin เหลือ 30) · ทุกข้อความผ่าน `t()` locale ภาษาไทย
 - **Build:** `node tools/build-mcpack.mjs` → `dist/*.mcpack` 2 แบบ — full กับ no-admin (ต่างกันแค่ `ADMIN_FEATURES_ENABLED` ถูก rewrite ชั่วคราว)
@@ -72,7 +72,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 - **ลำดับ load-bearing:** `registerCommands` ต้องมาหลัง `mainUi` · ทุกไฟล์คำสั่งต้อง `definePlayerCommand()` ก่อน `installCommands()` เพราะ `installed` guard ทำให้เรียกซ้ำไม่มีผล
 - **startup event:** registry ทำ `registerEnum(name, values)` ทุกตัวก่อน `registerCommand` แล้ว try/catch ต่อคำสั่ง (`[Commands] registered <name>` / `FAILED ...`)
-- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.6.5[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
+- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.6.6[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
 - **subscribeSafe** (`core/eventGuard.js`) ใช้เฉพาะ `world.afterEvents[*]`: ลองชื่อ event ตาม array (เช่น `BLOCK_BREAK_EVENTS = ["playerBlockBreak","playerBreakBlock"]`) แล้ว warn ถ้าไม่มี · `system.beforeEvents.startup` subscribe ตรง ๆ
 - `index.js` import `./database/Init` แล้ว → มี playerSpawn (โหลด) + `beforeEvents.playerLeave` (เซฟก่อนออก) ของชั้น database (ดูข้อ 7)
 ## 3. แผนที่โฟลเดอร์
@@ -88,7 +88,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `scripts/systems/` | 19 ระบบหลัก + `systems/quests/` (11 ไฟล์ + UI 5 ไฟล์) |
 | `scripts/ui/` | framework 3 · components 5 · locale 2 · settings 2 |
 | `scripts/test/validate.js` | validator แบบ ESM (syntax/import/cycle/duplicate export/safeAsync/`getContainerSize`/`getBankBalance`/player lookup) — รันด้วย `node scripts/test/validate.js` หรือ `mcs test` |
-| `tools/` | `bump-version.mjs`, `build-mcpack.mjs` |
+| `tools/` | `bump-version.mjs`, `build-mcpack.mjs`, `balance.mjs` (ตรวจจังหวะเลเวลผู้เล่น) |
 | `.github/workflows/build.yml` | build + release อัตโนมัติเมื่อ push tag `v*` |
 ## 4. Config
 
@@ -100,7 +100,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `shopConfig.js` | `SHOP_CONFIG` | preset จำนวนซื้อ `[1,3,32,64]` · effect shop 60 วิ/หน่วย · NPC/market ภาษี 10% · ตลาด 200 listing, ราคาสูงสุด 1,000,000,000, หมดอายุ 1 วัน, คำอธิบาย 100 ตัว |
 | `jobConfig.js` | `JOB_CONFIG` | เปลี่ยนอาชีพ cooldown `2*60*60` วิ (2 ชม.) + ค่าธรรมเนียม 50,000 (เฉพาะตอนเปลี่ยน) · เลเวลสูงสุด 50 · `expToNext = round(100 × 1.15^(level-1))` · เงิน `×(1+(level-1)×0.02)` · tag `vip` money ×1.50 / exp ×2.25 · perk haste/speed/strength ที่เลเวล 15/30/50 (refresh 100 ticks, duration 140 ticks) |
 | `questConfig.js` | `QUEST_CONFIG` | Bounty เงิน 50–500 / exp 20–150 · daily/weekly 3 slot, reroll ฟรี 1 ครั้ง, cost 200/1,000 + ภาษี 10% · difficulty easy 1.0 / normal 1.8 / hard 3.2 / epic 5.5 · exp→เงิน 1:5 ถ้าไม่มีอาชีพ · bounty reroll cooldown 600 วิ |
-| `statConfig.js` | `STAT_CONFIG` | แต้มเริ่ม 2 · `expToNext = floor(100 × level^0.9)` · 1 แต้ม/เลเวล + 10,000 เงินทุก 10 เลเวล · คลาส warrior(str)/archer(agi)/adventurer(vit), เปลี่ยนคลาส 50,000 · 15 stat ย่อย (STR/AGI/VIT) พร้อม cap ต่อ stat, `DEFENSE_CAP_PERCENT: 70`, `CRITICAL_CHANCE_CAP_PERCENT: 100` · damage display/particle/execute/regen/jump configs |
+| `statConfig.js` | `STAT_CONFIG` | แต้มเริ่ม 2 · `expToNext = floor(300 × level)` (v1.6.6, ไม่ cap ผู้เล่น) · 1 แต้ม/เลเวล + 10,000 เงินทุก 10 เลเวล · คลาส warrior(str)/archer(agi)/adventurer(vit), เปลี่ยนคลาส 50,000 · 15 stat ย่อย (STR/AGI/VIT) พร้อม cap ต่อ stat, `DEFENSE_CAP_PERCENT: 70`, `CRITICAL_CHANCE_CAP_PERCENT: 100` · damage display/particle/execute/regen/jump configs |
 | `uiConfig.js` | `PAGE_SIZE`, `ICONS`, `COLORS`, `TELEMETRY`, `CONFIRM_DIALOG_DEFAULTS`, `MAIN_MENU_ITEMS`, `SHOP_MENU_ITEMS`, `ADMIN_MENU_ITEMS`, `SOUND_CONFIG`, `ACTIONBAR_CATEGORIES`, `ADMIN_TP_*` | หน้าละ 10 · เมนูหลัก 12 รายการ (admin 2 รายการ) · เมนูร้าน 4 · เมนู admin 8 · actionbar 10 หมวด (scoreboard ปิดโดยค่าเริ่มต้น) · sound throttle 100 ms · TP มอนสเตอร์ range 5 |
 | `menuToggleConfig.js` | `MENU_TOGGLE_GROUPS` | 26 กลุ่มสำหรับเปิด/ปิดปุ่มในฟอร์ม (main, shopMenu, buyCategory, adminMenu, statsMenu, effectMenu, market*, inventory*, adminGamemode/Gamerule, economyAdmin …) |
 | `ownerConfig.js` | `OWNER_PLAYER_NAMES` | `["castermisaki897"]` → ได้แท็ก `admin` อัตโนมัติตอนเข้าเกมครั้งแรก |
@@ -108,7 +108,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `buildConfig.js` | `ADMIN_FEATURES_ENABLED` | `true` ใน repo; build no-admin rewrite เป็น `false` → ไม่ลงทะเบียนคำสั่ง admin + ไม่แจกแท็ก admin |
 | `affinityConfig.js` | `AFFINITY_CONFIG` | `expToNext = floor(100 × level^1.2)` · อาวุธ 6 หมวด / ชุดเกราะ 3 หมวด · passive 9 หมวด × 5 tier (level 5/10/20/30/50) · stat growth 9 หมวด × 5 level (10/20/30/40/50) · anti-farm cooldown 20 ticks, ติด entity เดิม 3/5/8 ครั้ง → ได้ exp 100%/50%/25% |
 
-**เส้นโค้งเลเวล 3 ระบบแยกกัน:** player `floor(100×level^0.9)` · job `round(100×1.15^(level-1))` cap 50 · affinity `floor(100×level^1.2)`
+**เส้นโค้งเลเวล 3 ระบบแยกกัน:** player `floor(300×level)` ไม่ cap (จูน v1.6.6 ด้วย `npm run balance`) · job `round(100×1.15^(level-1))` cap 50 (ยังไม่จูน — ถึง L50 ใช้ EXP สะสม ~627k แต่ reward 1–12/แอคชัน) · affinity `floor(100×level^1.2)` cap 50
 
 **ข้อสังเกตจากโค้ดจริง:** `JOB_CONFIG.CHANGE` คอมเมนต์เขียน "24 ชม." แต่ค่าเป็น 2 ชม. (UI แสดง 2 ชม. ตามค่า) · `HOME.SET_HOME_COST` เป็น 1,000 แต่คอมเมนต์ยังบอก "0 = ฟรี" · `HOME.COST_PER_BLOCK` เป็น 5 แต่คอมเมนต์บอก "ตั้งเท่า TELEPORT" (10) · คอมเมนต์ tick ใน `statConfig.js` เขียน "20 วินาที" ทั้งที่ 20 ticks = 1 วินาที, `EXECUTE_DURATION_TICKS: 600` = 30 วินาทีไม่ใช่ 10 · `config/index.js` ไม่ re-export `STAT_CONFIG`, `QUEST_CONFIG`, `AFFINITY_CONFIG`, `OWNER_PLAYER_NAMES`, `ADMIN_FEATURES_ENABLED`, `ACTIONBAR_CATEGORIES`, `ADMIN_TP_*`
 ## 5. Data
@@ -138,7 +138,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 | ไฟล์ | สิ่งที่ให้ |
 |---|---|
-| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.6.5"` |
+| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.6.6"` |
 | `economyUtils.js` | `getMoney/setMoney/changeMoney/addMoney/removeMoney` (DP `"money"`, clamp ≥0) · `depositToBank/withdrawFromBank` (world `"bank"`, ถอนเกิน clamp + warn) · inventory count/remove/add · `getTagPriceMultiplier` (คูณทุก tag ที่ตรง) · leaderboard `getTopMoney/getMoneyRank` (objective `"prakan_money"`) |
 | `statUtils.js` | จุดเดียวของ 20 key `rpg:*` + `STAT_GROUP` + `getStatBonuses()` (รวม affinity) · สูตร `points × perPoint → clamp → ×1.25 ถ้าคลาสถนัด → +perk` · cache ต่อ tick |
 | `affinityUtils.js` | `affinity:data` / `affinity:afk` · `expToNextLevel = floor(100×level^1.2)` cap 50 · กันฟาร์ม 100/50/25% ตามจำนวน hit ซ้ำ · `calculateStatGrowth` / `calculatePassiveBonuses` |
@@ -150,7 +150,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `confirmDialog.js` | `showConfirm` / `showIconConfirm` (MessageForm / ActionForm) — cancel = `NavigationManager.back()` |
 | `itemUtils.js` | `getInventoryContainer`, `countItem`, `hasEnoughItems`, `removeItems`, `giveItems`, `findItemStack`, `getGenericItemIcon` |
 | `lastAttackerTracker.js` | เก็บ `{player, tick}` ต่อ entity 200 ticks + sweep 1200 ticks · `resolveLastAttacker(id, currentTick)` คืน **player** (คนละกับ `getLastAttacker()` ที่คืน wrapper) |
-| `levelUtils.js` | `expToNext = floor(100×level^0.9)`, `addExp`, `isMilestone` (pure function) |
+| `levelUtils.js` | `expToNext = floor(300×level)`, `addExp`, `isMilestone` (pure function, import `statConfig.js` แบบมี suffix เพื่อให้ Node รัน balance script ได้) |
 | `timeUtils.js` | UTC+7 คงที่: `formatDate` (DD/MM/YYYY), `formatTime`, `bangkokDayIndex`, `bangkokWeekIndex`, `msUntilNextBangkokMidnight/WeekReset` |
 | `playerUtils.js` | `isValidPlayer`, `isAdmin` (tag `admin` + build flag), `distanceBetween`, `findNearbyPlayers`, `resolveAttacker` (projectile → owner), `findOnlinePlayerById/Name/ByIdOrName` |
 | `rankUtils.js` | ตัวคูณ VIP money/exp จาก `JOB_CONFIG.VIP.TAG_MODIFIERS` · `getPlayerRankTag` |
@@ -321,9 +321,11 @@ cd termux/GITHUB/scripts-economy
 npm install --no-bin-links     # ครั้งแรก (archiver 8)
 node tools/bump-version.mjs    # หรือ npm run version:sync
 node tools/build-mcpack.mjs    # หรือ npm run build
+node tools/balance.mjs         # หรือ npm run balance — ตรวจ EXP/นาทีต่อเลเวล 1-150
 ```
 
 - `bump-version.mjs`: อ่าน `package.json.version` (source of truth) → validate `x.y.z` → เขียน `manifest.header.version` + ทุก `modules[].version` + regex แก้ `constants.js:ADDON_VERSION` (ทั้ง 3 จุดตรงกันแล้ว)
+- `balance.mjs`: เรียก `expToNext()` จาก `levelUtils.js` (pure function) → พิมพ์ตาราง level/EXP/EXP-per-minute/นาทีต่อเลเวล/แต้มสะสม → fail ถ้านอกเป้า ±20% (จุดตรวจ 1/5/10/25/50/100/150) · สมมติ XP/นาที = `100+4×level` · แจ้งเตือนเส้นโค้ง Job แยกต่างหาก
 - `build-mcpack.mjs`: เรียก bump-version ซ้ำ → ลบ/สร้าง `dist/` → แพ็ก `manifest.json` + ทุกไฟล์ใน `scripts/` (ไม่มี resource pack) ด้วย `archiver.ZipArchive`
   - `scripts-economy-v<ver>.mcpack` — full (`ADMIN_FEATURES_ENABLED = true`)
   - `scripts-economy-v<ver>-no-admin.mcpack` — เขียนทับ flag ใน `buildConfig.js` ชั่วคราวแล้วคืนค่าใน close/error/catch
@@ -393,6 +395,13 @@ node tools/build-mcpack.mjs    # หรือ npm run build
 - **locale:** `tpBankSystem.js` ใช้ `tp.combatBlockEnabledMessage` (เดิมพิมพ์ `commit...` → โชว์ raw key)
 - **dead code:** ลบ no-op `start()`/`startAutosave()` ใน `database/Cache.js`, `splitAndSave()` ใน `Storage.js`, `affinityCache` ที่ไม่เคยถูก populate · แก้ comment admin bank ให้ตรงกับพฤติกรรม "เบิกทั้งธนาคาร"
 - **docs:** reconcile ARCHITECTURE ทุก section ที่ยังอ้าง 121 ไฟล์/1.6.3/CommonJS/`Database` bare/ไม่มี Init import ให้เป็นประวัติในข้อ 13.1–13.4
+
+### 13.7 v1.6.6 — จูนเส้น EXP ผู้เล่น (ตาม `@rpg`)
+
+- ปัญหา: `expToNext = 100×L^0.9` → Lv1 ใช้แค่ ~1 นาทีและ **ยิ่งเลเวลสูงยิ่งเร็วขึ้น** (exponent < 1) · ไม่มี cap · comment ใน `levelUtils.js` อ้าง Lv3=519 ทั้งที่โค้ดให้ 268
+- เป้าที่ผู้ใช้เลือก: **ไม่ cap แต่ช้าลง** → เปลี่ยนเป็น `300×L` (Lv1 300, Lv50 15,000, Lv100 30,000 EXP) · ด้วยสมมติ XP/นาที `100+4×L` ได้ ~3/21/50/60 นาทีต่อเลเวลที่ Lv1/10/50/100
+- เพิ่ม `tools/balance.mjs` + `npm run balance`: ตรวจทุกเลเวล 1–150 เทียบจุดตรวจ [1:3, 5:12.5, 10:21.5, 25:37.5, 50:50, 100:60, 150:68] นาที ±20% · ตรง invariant ของ `addExp()` · แจ้งเตือน (ไม่ fail) ว่า Job ถึง L50 ใช้ ~627k EXP แต่ reward 1–12 ต่อแอคชัน
+- `levelUtils.js` import `statConfig.js` แบบมี `.js` เพื่อให้ Node รันสคริปต์นี้ได้โดยไม่ต้องมี loader พิเศษ
 ## 14. แนวทางเพิ่มฟีเจอร์
 
 - **ไอเทมขาย:** เพิ่มใน `data/items.js` → `RAW_ITEMS` `{sellPrice, category, icon}` (buyPrice คำนวณอัตโนมัติ ×1.4) + ต้องมี category ใน `data/shops.js`

@@ -1,12 +1,13 @@
 {
   "name": "scripts-economy",
-  "version": "1.6.5",
+  "version": "1.6.6",
   "description": "Minecraft Bedrock Economy Addon — เศรษฐกิจ อาชีพ ร้านค้า ตลาด เควส",
   "private": true,
   "type": "module",
   "scripts": {
     "version:sync": "node tools/bump-version.mjs",
     "build": "node tools/build-mcpack.mjs",
+    "balance": "node tools/balance.mjs",
     "lint": "node -e \"(async()=>{const fs=require('fs'),path=require('path');const base=path.resolve('scripts');fs.readdirSync(base).forEach(f=>{if(f.endsWith('.js')){const p=path.join(base,f);import(p).then(()=>console.log('loaded',f)).catch(e=>{console.error('error loading',f,e.message);process.exit(1);});}});})();\""
   },
   "devDependencies": {
