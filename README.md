@@ -1,10 +1,10 @@
-# Scripts Economy v1.7.0
+# Scripts Economy v1.8.1
 
 Minecraft Bedrock Economy Addon (Script API) — เงิน/ร้านค้า/ตลาด/อาชีพ/เควส/สเตตัส/บ้าน/วาป ครบในแอดออนเดียว
 
-- 📐 **[ARCHITECTURE.md](ARCHITECTURE.md)** — เอกสารอ้างอิงโค้ดทั้งหมด (127 ไฟล์): startup, config/data, storage keys, 34 คำสั่ง, systems, quest lifecycle, UI, build/release และประวัติบัคที่แก้แล้ว (ข้อ 13.5–13.8)
+- 📐 **[ARCHITECTURE.md](ARCHITECTURE.md)** — เอกสารอ้างอิงโค้ดทั้งหมด (130 ไฟล์): startup, config/data, storage keys, 34 คำสั่ง, systems, quest lifecycle, UI, build/release และประวัติบัคที่แก้แล้ว (ข้อ 13.5–13.8)
 - 📘 `AGENTS.md` — กฎการพัฒนา/เวอร์ชัน/build/commit ของ repo นี้
-- ✅ `mcs check` / `mcs test` ผ่านแล้ว (127 ไฟล์) · `npm run balance` ตรวจ User/Job/Affinity + gear roll · `npm run test:runtime` ทดสอบโมดูลด้วย stub — รายละเอียดดูข้อ 13.5–13.11
+- ✅ `mcs check` / `mcs test` ผ่านแล้ว (130 ไฟล์) · `npm run balance` ตรวจ User/Job/Affinity + gear roll · `npm run test:runtime` ทดสอบโมดูลด้วย stub — รายละเอียดดูข้อ 13.5–13.11
 
 ```bash
 # จาก workspace root

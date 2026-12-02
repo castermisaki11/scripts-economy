@@ -1,7 +1,7 @@
 # ARCHITECTURE.md — scripts-economy
 
 > เอกสารอ้างอิงโครงสร้างโค้ดทั้งหมดของ addon (Script API, Minecraft Bedrock)
-> อ่านโค้ดจริง 121 ไฟล์ / 20,324 บรรทัด เมื่อ 2026-11-23 · version ตาม `package.json`
+> อ่านโค้ดจริง 130 ไฟล์ / 22,367 บรรทัด (อัปเดต 2026-12-02) · version ตาม `package.json`
 
 ## สารบัญ
 
@@ -25,27 +25,27 @@
 | โฟลเดอร์ | ไฟล์ | บรรทัด |
 |---|---:|---:|
 | `scripts/commands/` | 17 | 1,123 |
-| `scripts/config/` | 12 | 1,308 |
-| `scripts/core/` | 24 | 2,902 |
-| `scripts/data/` | 14 | 1,844 |
-| `scripts/database/` | 5 | 270 |
-| `scripts/systems/` (ไม่รวม quests) | 19 | 6,412 |
-| `scripts/systems/quests/` | 11 | 1,452 |
-| `scripts/systems/quests/ui/` | 5 | 872 |
-| `scripts/test/` | 1 | 218 |
-| `scripts/ui/framework/` | 3 | 649 |
-| `scripts/ui/components/` | 5 | 1,853 |
-| `scripts/ui/locale/` | 2 | 1,085 |
-| `scripts/ui/settings/` | 2 | 316 |
-| `scripts/index.js` | 1 | 20 |
-| **รวม** | **121** | **20,324** |
+| `scripts/config/` | 15 | 1,523 |
+| `scripts/core/` | 27 | 3,041 |
+| `scripts/data/` | 14 | 1,845 |
+| `scripts/database/` | 5 | 295 |
+| `scripts/systems/` (ไม่รวม quests) | 21 | 7,171 |
+| `scripts/systems/quests/` | 11 | 1,455 |
+| `scripts/systems/quests/ui/` | 5 | 880 |
+| `scripts/test/` | 1 | 258 |
+| `scripts/ui/framework/` | 3 | 650 |
+| `scripts/ui/components/` | 6 | 2,544 |
+| `scripts/ui/locale/` | 2 | 1,242 |
+| `scripts/ui/settings/` | 2 | 317 |
+| `scripts/index.js` | 1 | 23 |
+| **รวม** | **130** | **22,367** |
 
 ## 1. ภาพรวม
 
 Minecraft Bedrock **behavior pack** แบบ Script API ล้วน ๆ (ES modules ไม่มี transpile/bundler) ให้เศรษฐกิจครบชุด: เงิน/ธนาคารกลาง ร้านซื้อ-ขาย ตลาดผู้เล่น อาชีพ คลาส/สเตตัส 3 ระบบเลเวล เควส 4 แบบ (Bounty/Daily/Weekly/Chain) + Achievement, บ้าน/วาป, เก็บของอัตโนมัติ, สแกนแร่, ระบบ admin
 
 - **Entry:** `manifest.json` → `scripts/index.js` · dependencies `@minecraft/server 2.9.0`, `@minecraft/server-ui 2.1.0`, `min_engine_version [1,26,40]`, capability `script_eval`
-- **version:** `package.json` → `1.7.0` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
+- **version:** `package.json` → `1.8.1` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
 - **currency:** DP `"money"` ต่อ player + world DP `"bank"` (ภาษีทุกแหล่งเข้าธนาคารกลาง) + scoreboard objective `"prakan_money"` สำหรับ leaderboard
 - **UI:** หนังสือ `minecraft:paper` nameTag `ZEN` + คำสั่ง `prakan:*` 34 คำสั่ง (build no-admin เหลือ 30) · ทุกข้อความผ่าน `t()` locale ภาษาไทย
 - **Build:** `node tools/build-mcpack.mjs` → `dist/*.mcpack` 2 แบบ — full กับ no-admin (ต่างกันแค่ `ADMIN_FEATURES_ENABLED` ถูก rewrite ชั่วคราว)
@@ -66,13 +66,15 @@ Bedrock → manifest.modules[].entry = scripts/index.js
    ├─ systems/combatAttributes    → entityHurt + interval 5 ticks
    ├─ systems/affinitySystem      → entityHurt + interval 20 ticks
    ├─ systems/effectResetOnJoinLeave → spawn/leave + beforeEvents.playerLeave
+   ├─ systems/mobScaling          → system.runInterval 20 ticks (สเกล HP/damage ตามพื้นที่)
+   ├─ systems/commandAutomation   → worldLoad rehydrate jobs + runtime intervals (Admin command automation)
    └─ commands/registerCommands   → import 16 ไฟล์คำสั่ง → definePlayerCommand() ต่อคิว → installCommands()
                                      → system.beforeEvents.startup.subscribe(...)
 ```
 
 - **ลำดับ load-bearing:** `registerCommands` ต้องมาหลัง `mainUi` · ทุกไฟล์คำสั่งต้อง `definePlayerCommand()` ก่อน `installCommands()` เพราะ `installed` guard ทำให้เรียกซ้ำไม่มีผล
 - **startup event:** registry ทำ `registerEnum(name, values)` ทุกตัวก่อน `registerCommand` แล้ว try/catch ต่อคำสั่ง (`[Commands] registered <name>` / `FAILED ...`)
-- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.7.0[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
+- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.8.1[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
 - **subscribeSafe** (`core/eventGuard.js`) ใช้เฉพาะ `world.afterEvents[*]`: ลองชื่อ event ตาม array (เช่น `BLOCK_BREAK_EVENTS = ["playerBlockBreak","playerBreakBlock"]`) แล้ว warn ถ้าไม่มี · `system.beforeEvents.startup` subscribe ตรง ๆ
 - `index.js` import `./database/Init` แล้ว → มี playerSpawn (โหลด) + `beforeEvents.playerLeave` (เซฟก่อนออก) ของชั้น database (ดูข้อ 7)
 ## 3. แผนที่โฟลเดอร์
@@ -80,13 +82,13 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | โฟลเดอร์ | บทบาท |
 |---|---|
 | `scripts/index.js` | entry เดียว — side-effect imports + ปิด command feedback |
-| `scripts/config/` | ค่าสมดุล/UI/build flag 14 ไฟล์ (เพิ่ม `mobScalingConfig`, `gearAffixConfig` ใน v1.6.7) |
+| `scripts/config/` | ค่าสมดุล/UI/build flag 15 ไฟล์ (เพิ่ม `mobScalingConfig`, `gearAffixConfig`, `commandAutomationConfig`) |
 | `scripts/data/` | ตารางคงที่ 14 ไฟล์ — 216 item, 11 หมวดร้าน, 14 effect, 3 อาชีพ/60 ตาราง, pool/objective/chain/achievement เควส, mob exp, whitelist, enchant, affinity map |
 | `scripts/core/` | utilities ร่วม 27 ไฟล์ — economy, stat, affinity, buff, event guard, command registry, locale-backed message/confirm, item/time/scoreboard/player/container helpers, gear affix + roll, cache, worldLoad |
 | `scripts/database/` | แยกชั้น persistence 5 ไฟล์ — Schema/Cache/Storage/Database/Init (Import เข้า entry ผ่าน `index.js` แล้ว) |
 | `scripts/commands/` | 16 ไฟล์คำสั่ง + `registerCommands.js` (queue/install) |
-| `scripts/systems/` | 20 ระบบหลัก (เพิ่ม `mobScaling`) + `systems/quests/` (11 ไฟล์ + UI 5 ไฟล์) |
-| `scripts/ui/` | framework 3 · components 5 · locale 2 · settings 2 |
+| `scripts/systems/` | 21 ระบบหลัก (เพิ่ม `mobScaling`, `commandAutomation`) + `systems/quests/` (11 ไฟล์ + UI 5 ไฟล์) |
+| `scripts/ui/` | framework 3 · components 6 · locale 2 · settings 2 |
 | `scripts/test/validate.js` | validator แบบ ESM (syntax/import/cycle/duplicate export/safeAsync/`getContainerSize`/`getBankBalance`/player lookup) — รันด้วย `node scripts/test/validate.js` หรือ `mcs test` |
 | `tools/` | `bump-version.mjs`, `build-mcpack.mjs`, `balance.mjs` (ตรวจ User/Job pacing + gear source-id) |
 | `.github/workflows/build.yml` | build + release อัตโนมัติเมื่อ push tag `v*` |
@@ -107,6 +109,9 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `oreScannerConfig.js` | `ORE_SCANNER_CONFIG` | ปิดโดยค่าเริ่มต้น · radius 1–8 (default 3) · scan ทุก 40 ticks (2 วิ) · 10 หมวดแร่ (coal→ancientDebris) |
 | `buildConfig.js` | `ADMIN_FEATURES_ENABLED` | `true` ใน repo; build no-admin rewrite เป็น `false` → ไม่ลงทะเบียนคำสั่ง admin + ไม่แจกแท็ก admin |
 | `affinityConfig.js` | `AFFINITY_CONFIG` | `expToNext = floor(100 × level^1.2)` · อาวุธ 6 หมวด / ชุดเกราะ 3 หมวด · passive 9 หมวด × 5 tier (level 5/10/20/30/50) · stat growth 9 หมวด × 5 level (10/20/30/40/50) · anti-farm cooldown 20 ticks, ติด entity เดิม 3/5/8 ครั้ง → ได้ exp 100%/50%/25% |
+| `mobScalingConfig.js` | `MOB_SCALING_CONFIG` | สเกล HP/damage ของมอนสเตอร์ตาม level band ของพื้นที่ (ดู `systems/mobScaling.js`) |
+| `gearAffixConfig.js` | `GEAR_AFFIX_CONFIG` | ค่ากำหนด affix/roll ของอุปกรณ์ที่สวมใส่ (ดู `core/gearAffixes.js`, `core/gearRolls.js`) |
+| `commandAutomationConfig.js` | `COMMAND_AUTOMATION_CONFIG` | งานคอมมานอัตโนมัติ Admin: limit jobs/presets/logs, interval 10-200 tick, โหมด forever/count/duration, เงื่อนไข, blacklist คำสั่งเสี่ยง, key `cmdAuto:data` |
 
 **เส้นโค้งเลเวล 3 ระบบแยกกัน:** player `floor(300×level)` ไม่ cap · job `round(180×1.055^(level-1))` cap 50 (~44k EXP ถึง L50) · affinity `round(120×1.05^(level-1))` cap 50 (~25k EXP/หมวด, จูน v1.7.0) — ตรวจทั้ง 3 เส้นด้วย `npm run balance`
 
@@ -138,7 +143,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 | ไฟล์ | สิ่งที่ให้ |
 |---|---|
-| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.7.0"` |
+| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.8.1"` |
 | `economyUtils.js` | `getMoney/setMoney/changeMoney/addMoney/removeMoney` (DP `"money"`, clamp ≥0) · `depositToBank/withdrawFromBank` (world `"bank"`, ถอนเกิน clamp + warn) · inventory count/remove/add · `getTagPriceMultiplier` (คูณทุก tag ที่ตรง) · leaderboard `getTopMoney/getMoneyRank` (objective `"prakan_money"`) |
 | `statUtils.js` | จุดเดียวของ 20 key `rpg:*` + `STAT_GROUP` + `getStatBonuses()` (รวม affinity) · สูตร `points × perPoint → clamp → ×1.25 ถ้าคลาสถนัด → +perk` · cache ต่อ tick |
 | `affinityUtils.js` | `affinity:data` / `affinity:afk` · `expToNextLevel = floor(100×level^1.2)` cap 50 · กันฟาร์ม 100/50/25% ตามจำนวน hit ซ้ำ · `calculateStatGrowth` / `calculatePassiveBonuses` |
@@ -247,6 +252,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `oreScanner.js` | สแกนแร่ลูกบาศก์ radius 1–8 ทุก 40 ticks แสดงบน action bar | `class OreScanner` สร้างโดย `mainUi.js` · `(2r+1)³` สูงสุด 4,913 blocks/รอบ |
 | `scoreboard.js` | objective `kills/deaths/mined/level` + action bar 5 วิหลังตาย/ฆ่า | `ensureObjective()` **ไม่ได้ export** |
 | `adminEnchant.js` | เอนช้านต์เกราะ+กระเป๋าทุกชิ้นตาม `ENCHANT_MASTER_ORDER` (level สูงสุด 10) | `safeAsync` + `getContainerSize` **ไม่ได้ import/ไม่มีอยู่จริง** → พังตอน evaluate |
+| `commandAutomation.js` | คอมมานอัตโนมัติ Admin: Jobs หลายงาน, Preset/Macro, เงื่อนไขก่อนรัน, Log+Blacklist, โหมด forever/count/duration | world DP `cmdAuto:data` · interval 10-200 tick · rehydrate ตอน worldLoad (เฉพาะ `ADMIN_FEATURES_ENABLED`) · UI `ui/components/commandAutomationUi.js` |
 | `newPlayerRewards.js` / `ownerSetup.js` | แจกหนังสือเมนูครั้งเดียว (tag `got_ui_*`) · auto-tag `admin` ให้ `castermisaki897` (ปิดใน no-admin) | `playerSpawn` เฉพาะ `initialSpawn` |
 | `effectResetOnJoinLeave.js` | purge บัฟตอน spawn/leave ต้องคู่กับ `effect @s clear` | ไม่งั้น `buffManager` ใส่บัฟกลับภายใน 1 วิ |
 | `questSystem.js` | **facade** re-export 13 API + `import "./quests/events"` | ดูข้อ 10 |
@@ -301,12 +307,13 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `mainUi.js` | `MainMenu` instance สร้างตอนโหลด (`globalThis.mainMenu`) · หนังสือ `minecraft:paper` nameTag `ZEN` ใช้เปิดเมนู (`uiOpenMap` กันเปิดซ้ำ) · ครั้งแรกบังคับ `openUISettings` · เมนูหลัก 12 รายการ + `settings` · เมนูการเงิน 4 รายการ (โอน/ซื้อ/ขาย/effect) |
-| `adminUi.js` | `AdminUI` 8 เมนู: gamemode, gamerule, command, TP player, TP all (slider range 1–30 + toggle players/passive/hostile/items), ore scanner, menu config, player rewards, enchant gear |
+| `adminUi.js` | `AdminUI` 8 เมนู: gamemode, gamerule, คอมมานอัตโนมัติ, TP player, TP all (slider range 1–30 + toggle players/passive/hostile/items), ore scanner, menu config, player rewards, enchant gear |
+| `commandAutomationUi.js` | UI จัดการ Command Automation: Jobs, Presets, Run once, Logs, Safety/Blacklist (admin-only) |
 | `marketUi.js` | แยก UI ออกจาก `playerMarket.js` · หน้าตลาด/cancel/search/sort/own-listing/watchlist/watch-alerts/price/description · `purchaseLocks` กันซื้อซ้ำ · ภาษี `floor(price × 0.1)` เข้าธนาคาร · `pruneExpiredListings()` ทุกครั้งที่เปิดตลาด |
 | `inventoryUi.js` | admin เลือกผู้เล่น → เลือก slot → ลบ/แก้จำนวน/replace ItemStack (ต้องขึ้นต้น `minecraft:`) |
 | `moneyScoreboardUi.js` | 5 หมวด (money/level/mined/kills/deaths) · Top 10 + อันดับตัวเอง · `RANK_ICONS` 10 ระดับ |
 
-**Locale** — `ui/locale/index.js` มี `LOCALES = { th }`, `CURRENT_LOCALE = "th"`, `t(key, vars)` แทน `{name}` ด้วย `replaceAll`, key หาย → `console.warn` แล้ว **คืน key เอง** (marketUi ใช้ fallback นี้ตั้งใจส่งข้อความประกอบเป็น `bodyKey`) · `th.js` ~1,050 บรรทัด flat object รวม key ทุกระบบ · key `ui.errorOccurred` ถูกใช้แต่ไม่มีในตาราง
+**Locale** — `ui/locale/index.js` มี `LOCALES = { th }`, `CURRENT_LOCALE = "th"`, `t(key, vars)` แทน `{name}` ด้วย `replaceAll`, key หาย → `console.warn` แล้ว **คืน key เอง** (marketUi ใช้ fallback นี้ตั้งใจส่งข้อความประกอบเป็น `bodyKey`) · `th.js` ~1,242 บรรทัด flat object รวม key ทุกระบบ
 
 **Settings / persist**
 - `ui/settings/uiSettings.js` — ลำดับเมนูรายคน DP `uiSettings` = `{saved:true, order:[...]}` · ปุ่ม "เลื่อนขึ้น" + actionbar + save · id ใหม่ที่เพิ่มทีหลังจะต่อท้ายอัตโนมัติ
@@ -333,7 +340,7 @@ npm run test:runtime           # stub @minecraft/server — โหลดโม�
 - `.gitignore`: `*.mcpack`, `dist/`, `node_modules/`, `.DS_Store`
 - **CI** `.github/workflows/build.yml`: trigger push tag `v*` → checkout → setup-node 20 (cache npm) → `npm ci` → `version:sync` → `build` → `softprops/action-gh-release@v2` แนบ `dist/scripts-economy-*.mcpack` + release notes อัตโนมัติ · ไม่ได้ตรวจว่าชื่อ tag ตรงกับ `package.json.version`
 - **กฎ git ของ repo:** ทุก commit ที่ push ต้องมี release tag → `mcs preflight` บังคับให้มี tag `v<version>` (ใช้ `--no-tag` ข้ามได้) · `mcs ship` ทำ preflight+build+verify แต่ไม่ push/tag ให้เอง
-- `npm run lint` โหลดเฉพาะ `scripts/*.js` ระดับบนสุด (ไม่ recursive) — ไม่ครบ 127 ไฟล์; ใช้ `mcs check` / `mcs test` แทน
+- `npm run lint` โหลดเฉพาะ `scripts/*.js` ระดับบนสุด (ไม่ recursive) — ไม่ครบ 130 ไฟล์; ใช้ `mcs check` / `mcs test` แทน
 ## 13. ปัญหาที่พบในโค้ด (ประวัติ — แก้แล้ว ดู 13.5)
 
 > ข้อ 13.1–13.4 เป็นบันทึก "ก่อนแก้" ทั้งหมด — **ห้ามอ่านเป็นสถานะปัจจุบัน** · สถานะตอนนี้ดูข้อ 1, 7 และ 13.5

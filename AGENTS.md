@@ -32,7 +32,7 @@ npm run test:runtime   # โหลดทุกโมดูล + เทสต์�
 - เมนูหลัก: autoCollect / การเงิน / **การเดินทาง** / อาชีพ / เควส / สเตตัส / ความเชี่ยวชาญ / กระดาน / Admin
 - **การเดินทาง** = TP + บ้าน (`TRAVEL_MENU_ITEMS`, `mainUi.showTravelMenu`, menuGroup `travelMenu`)
 - **การเงิน** = โอน/ซื้อ/ขาย/effect/**ตลาดผู้เล่น** (`SHOP_MENU_ITEMS`)
-- **Admin** = **เช็คของผู้เล่น (ปุ่มแรก)** / gamemode / gamerule / command / TP / scanner / reward / enchant
+- **Admin** = **เช็คของผู้เล่น (ปุ่มแรก)** / gamemode / gamerule / คอมมานอัตโนมัติ / TP / scanner / reward / enchant
 - เปลี่ยนปุ่มต้องแก้ `config/uiConfig.js` + switch ใน `mainUi.js`/`adminUi.js` + `config/menuToggleConfig.js` + locale key ใน `ui/locale/th.js` ให้ครบ
 - Admin enchant ใช้ level สูงสุดจาก `EnchantmentTypes.get(id).maxLevel` (fallback `data/enchantTables.js` เป็น cap แบบ vanilla) + `canAddEnchantment()`
 
@@ -285,6 +285,7 @@ Database.update(player, "money", (old) => old + delta);
 | GearAffix | `core/gearAffixes.js` | โบนัสจากของที่สวมอยู่ แบบ source-id (recompute) |
 | AutoCollect | `systems/autoCollect.js` | Auto-collect drops + XP vacuum |
 | Scoreboard | `systems/scoreboard.js` | Leaderboard display |
+| CommandAutomation | `systems/commandAutomation.js` | งานคอมมานอัตโนมัติของ Admin: jobs/presets/เงื่อนไข/logs/blacklist/โหมดครั้งหรือเวลา |
 
 **เพิ่ม EXP จากแหล่งใหม่:** เรียก `addPlayerExp(player, amount)` จาก `playerLevel.js`
 **ให้ potion effect:** เรียก `grantBuff(player, effectId, level, durationTicks, sourceId)` จาก `buffManager.js`
