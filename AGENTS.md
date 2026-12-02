@@ -285,7 +285,7 @@ Database.update(player, "money", (old) => old + delta);
 | GearAffix | `core/gearAffixes.js` | โบนัสจากของที่สวมอยู่ แบบ source-id (recompute) |
 | AutoCollect | `systems/autoCollect.js` | Auto-collect drops + XP vacuum |
 | Scoreboard | `systems/scoreboard.js` | Leaderboard display |
-| CommandAutomation | `systems/commandAutomation.js` | งานคอมมานอัตโนมัติของ Admin: jobs/presets/เงื่อนไข/logs/blacklist/โหมดครั้งหรือเวลา |
+| CommandAutomation | `systems/commandAutomation.js` | งานคอมมานอัตโนมัติของ Admin: jobs/presets/trigger interval+event/เงื่อนไข/template vars/logs/blacklist/dry-run/dashboard |
 
 **เพิ่ม EXP จากแหล่งใหม่:** เรียก `addPlayerExp(player, amount)` จาก `playerLevel.js`
 **ให้ potion effect:** เรียก `grantBuff(player, effectId, level, durationTicks, sourceId)` จาก `buffManager.js`

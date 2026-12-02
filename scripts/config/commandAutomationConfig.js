@@ -29,6 +29,12 @@ export const COMMAND_AUTOMATION_CONFIG = {
   DEFAULT_DURATION_SECONDS: 60,
   MODE_TYPES: ["forever", "count", "duration"],
 
+  // Trigger ของงาน
+  TRIGGER_TYPES: ["interval", "event"],
+  EVENT_TYPES: ["playerJoin", "playerLevelUp", "questComplete", "bossKill"],
+  DEFAULT_EVENT_COOLDOWN_SECONDS: 30,
+  MAX_EVENT_COOLDOWN_SECONDS: 3600,
+
   // เงื่อนไขก่อนรัน (แบบง่าย ใช้ใน UI)
   CONDITION_TYPES: [
     "none",

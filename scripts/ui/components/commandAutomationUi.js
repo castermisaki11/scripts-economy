@@ -19,6 +19,8 @@ import {
   setCommandJobEnabled,
   getCommandJobRuntimeStatus,
   formatJobStatusLine,
+  getCommandAutomationDashboard,
+  dryRunCommandJob,
   createCommandPreset,
   updateCommandPreset,
   removeCommandPreset,
@@ -46,12 +48,32 @@ const MODE_LABEL_KEYS = {
   duration: "cmdauto.mode.duration",
 };
 
+const TRIGGER_LABEL_KEYS = {
+  interval: "cmdauto.trigger.interval",
+  event: "cmdauto.trigger.event",
+};
+
+const EVENT_LABEL_KEYS = {
+  playerJoin: "cmdauto.event.playerJoin",
+  playerLevelUp: "cmdauto.event.playerLevelUp",
+  questComplete: "cmdauto.event.questComplete",
+  bossKill: "cmdauto.event.bossKill",
+};
+
 function conditionTypeFromIndex(index) {
   return CFG.CONDITION_TYPES[Math.max(0, Math.min(CFG.CONDITION_TYPES.length - 1, Math.floor(Number(index) || 0)))] ?? "none";
 }
 
 function modeFromIndex(index) {
   return CFG.MODE_TYPES[Math.max(0, Math.min(CFG.MODE_TYPES.length - 1, Math.floor(Number(index) || 0)))] ?? "forever";
+}
+
+function triggerFromIndex(index) {
+  return CFG.TRIGGER_TYPES[Math.max(0, Math.min(CFG.TRIGGER_TYPES.length - 1, Math.floor(Number(index) || 0)))] ?? "interval";
+}
+
+function eventFromIndex(index) {
+  return CFG.EVENT_TYPES[Math.max(0, Math.min(CFG.EVENT_TYPES.length - 1, Math.floor(Number(index) || 0)))] ?? "playerJoin";
 }
 
 function conditionIndex(type) {
@@ -61,6 +83,16 @@ function conditionIndex(type) {
 
 function modeIndex(mode) {
   const idx = CFG.MODE_TYPES.indexOf(mode);
+  return idx >= 0 ? idx : 0;
+}
+
+function triggerIndex(type) {
+  const idx = CFG.TRIGGER_TYPES.indexOf(type);
+  return idx >= 0 ? idx : 0;
+}
+
+function eventIndex(event) {
+  const idx = CFG.EVENT_TYPES.indexOf(event);
   return idx >= 0 ? idx : 0;
 }
 
@@ -90,6 +122,7 @@ export class CommandAutomationUI {
     if (!player?.isValid) return;
 
     const items = [
+      { id: "dashboard", labelKey: "cmdauto.dashboardButton", icon: "textures/items/compass_item" },
       { id: "jobs", labelKey: "cmdauto.jobsButton", icon: "textures/items/repeater" },
       { id: "presets", labelKey: "cmdauto.presetsButton", icon: "textures/items/book_normal" },
       { id: "runOnce", labelKey: "cmdauto.runOnceButton", icon: "textures/items/paper" },
@@ -102,6 +135,10 @@ export class CommandAutomationUI {
       bodyKey: "cmdauto.mainBody",
       items,
       onSelect: (item) => {
+        if (item.id === "dashboard") {
+          NavigationManager.push(player, () => this.showMainMenu(player));
+          return this.showDashboard(player);
+        }
         if (item.id === "jobs") {
           NavigationManager.push(player, () => this.showMainMenu(player));
           return this.showJobsMenu(player);
@@ -121,6 +158,37 @@ export class CommandAutomationUI {
           NavigationManager.push(player, () => this.showMainMenu(player));
           return this.showSafetyMenu(player);
         }
+      },
+    });
+  }
+
+  showDashboard(player) {
+    if (!player?.isValid) return;
+    const dash = getCommandAutomationDashboard();
+    const items = dash.jobs.map(job => {
+      const icon = job.state === "running" ? "textures/ui/realms_green_check"
+        : job.state === "waiting" ? "textures/items/clock_item"
+        : job.state === "failed" ? "textures/ui/cancel"
+        : "textures/blocks/barrier";
+      const triggerLabel = job.trigger?.type === "event"
+        ? t(EVENT_LABEL_KEYS[job.trigger.event] ?? "cmdauto.event.playerJoin")
+        : t("cmdauto.trigger.interval");
+      return {
+        id: job.id,
+        labelKey: "cmdauto.dashboardItem",
+        labelVars: { name: job.name, state: t(`cmdauto.state.${job.state}`), trigger: triggerLabel },
+        icon,
+      };
+    });
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.dashboardTitle",
+      bodyKey: "cmdauto.dashboardBody",
+      bodyVars: { total: dash.total, running: dash.running, waiting: dash.waiting, failed: dash.failed, disabled: dash.disabled },
+      items,
+      onSelect: (item) => {
+        NavigationManager.push(player, () => this.showDashboard(player));
+        return this.showJobDetail(player, item.id);
       },
     });
   }
@@ -175,6 +243,7 @@ export class CommandAutomationUI {
     const items = [
       { id: "toggle", labelKey: job.enabled ? "cmdauto.jobDisable" : "cmdauto.jobEnable", icon: job.enabled ? "textures/ui/cancel" : "textures/ui/realms_green_check" },
       { id: "runNow", labelKey: "cmdauto.jobRunNow", icon: "textures/items/paper" },
+      { id: "dryRun", labelKey: "cmdauto.jobDryRun", icon: "textures/items/spyglass" },
       { id: "edit", labelKey: "cmdauto.jobEdit", icon: "textures/ui/icon_setting" },
       { id: "delete", labelKey: "cmdauto.jobDelete", icon: "textures/ui/trash" },
     ];
@@ -182,11 +251,17 @@ export class CommandAutomationUI {
     const cond = job.condition ?? { type: "none", value: 0 };
     const condLabel = t(CONDITION_LABEL_KEYS[cond.type] ?? "cmdauto.condition.none");
     const modeLabel = t(MODE_LABEL_KEYS[job.mode] ?? "cmdauto.mode.forever");
+    const trig = job.trigger ?? { type: "interval" };
+    const triggerLabel = trig.type === "event"
+      ? `${t("cmdauto.trigger.event")}: ${t(EVENT_LABEL_KEYS[trig.event] ?? "cmdauto.event.playerJoin")} (${trig.cooldownSeconds ?? 0}s)`
+      : t("cmdauto.trigger.interval");
+    const lastRun = runtime?.lastRunAt ? `${runtime.lastRunOk ? "OK" : "FAIL"}${runtime.lastRunReason ? ` (${runtime.lastRunReason})` : ""}` : "-";
     const bodyKey = "cmdauto.jobDetailBody";
     const bodyVars = {
       name: job.name,
       cmd: job.command,
       interval: job.intervalTicks,
+      trigger: triggerLabel,
       mode: modeLabel,
       runCount: runtime?.runCount ?? 0,
       countLimit: job.countLimit,
@@ -194,6 +269,8 @@ export class CommandAutomationUI {
       cond: condLabel,
       condValue: cond.value ?? 0,
       enabled: job.enabled ? t("ui.toggleOn") : t("ui.toggleOff"),
+      lastRun,
+      lastCmd: runtime?.lastResolvedCommand || "-",
     };
 
     return createListMenu(player, {
@@ -209,10 +286,14 @@ export class CommandAutomationUI {
           return this.showJobDetail(player, job.id);
         }
         if (item.id === "runNow") {
-          const res = runCommandOnce(job.command, player.name, "job-manual");
+          const res = runCommandOnce(job.command, player.name, "job-manual", { eventName: "manual" });
           if (res.ok) showSuccess(player, t("adminui.commandSuccess", { cmd: res.command }));
           else reasonToError(player, res.reason, res.detail);
           return this.showJobDetail(player, job.id);
+        }
+        if (item.id === "dryRun") {
+          NavigationManager.push(player, () => this.showJobDetail(player, job.id));
+          return this.showJobDryRun(player, job.id);
         }
         if (item.id === "edit") {
           NavigationManager.push(player, () => this.showJobDetail(player, job.id));
@@ -237,6 +318,50 @@ export class CommandAutomationUI {
     });
   }
 
+  showJobDryRun(player, jobId) {
+    if (!player?.isValid) return;
+    const res = dryRunCommandJob(jobId, player.name, { player, playerName: player.name, eventName: "dryRun" });
+    if (!res || res.reason === "notFound") {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+
+    const condLabel = t(CONDITION_LABEL_KEYS[res.condition?.type] ?? "cmdauto.condition.none");
+    const triggerLabel = res.trigger?.type === "event"
+      ? `${t("cmdauto.trigger.event")}: ${t(EVENT_LABEL_KEYS[res.trigger.event] ?? "cmdauto.event.playerJoin")}`
+      : t("cmdauto.trigger.interval");
+
+    const body = [
+      `${t("cmdauto.dryRunFieldTemplate")}: /${res.template}`,
+      `${t("cmdauto.dryRunFieldResolved")}: /${res.resolved}`,
+      `${t("cmdauto.dryRunFieldBlacklist")}: ${res.blacklisted ? t("cmdauto.logFail") : t("cmdauto.logOk")}${res.blacklistDetail ? ` (${res.blacklistDetail})` : ""}`,
+      `${t("cmdauto.dryRunFieldCondition")}: ${res.conditionOk ? t("cmdauto.logOk") : t("cmdauto.logFail")} (${condLabel})`,
+      `${t("cmdauto.dryRunFieldTrigger")}: ${triggerLabel} ${res.triggerReady ? "" : `(${res.triggerReason ?? ""})`}`,
+      `${t("cmdauto.dryRunFieldEnabled")}: ${res.enabled ? t("ui.toggleOn") : t("ui.toggleOff")}`,
+      "",
+      res.ok && res.conditionOk ? t("cmdauto.dryRunReady") : t("cmdauto.dryRunBlocked"),
+    ].join("\n");
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.dryRunTitle",
+      bodyKey: "cmdauto.dryRunBody",
+      bodyVars: { body },
+      items: [
+        { id: "run", labelKey: "cmdauto.jobRunNow", icon: "textures/items/paper" },
+      ],
+      onSelect: (item) => {
+        if (item.id === "run") {
+          const job = getCommandAutomationState().jobs.find(j => j.id === jobId);
+          if (!job) return NavigationManager.back(player);
+          const runRes = runCommandOnce(job.command, player.name, "job-dryrun-run", { player, playerName: player.name, eventName: "manual" });
+          if (runRes.ok) showSuccess(player, t("adminui.commandSuccess", { cmd: runRes.command }));
+          else reasonToError(player, runRes.reason, runRes.detail);
+          return this.showJobDryRun(player, jobId);
+        }
+      },
+    });
+  }
+
   async showJobEditor(player, existingJob) {
     if (!player?.isValid) return;
     const isEdit = !!existingJob;
@@ -248,6 +373,7 @@ export class CommandAutomationUI {
       countLimit: CFG.DEFAULT_COUNT,
       durationSeconds: CFG.DEFAULT_DURATION_SECONDS,
       condition: { type: "none", value: 0 },
+      trigger: { type: "interval", event: "playerJoin", cooldownSeconds: CFG.DEFAULT_EVENT_COOLDOWN_SECONDS },
       enabled: true,
     };
 
@@ -257,6 +383,9 @@ export class CommandAutomationUI {
       fields: [
         { type: "textField", labelKey: "cmdauto.jobNameLabel", placeholder: t("cmdauto.jobNamePlaceholder"), defaultValue: job.name ?? "" },
         { type: "textField", labelKey: "cmdauto.jobCommandLabel", placeholder: t("adminui.commandPlaceholder"), defaultValue: job.command ?? "" },
+        { type: "dropdown", labelKey: "cmdauto.jobTriggerLabel", optionKeys: CFG.TRIGGER_TYPES.map(tg => TRIGGER_LABEL_KEYS[tg]), defaultIndex: triggerIndex(job.trigger?.type) },
+        { type: "dropdown", labelKey: "cmdauto.jobEventLabel", optionKeys: CFG.EVENT_TYPES.map(ev => EVENT_LABEL_KEYS[ev]), defaultIndex: eventIndex(job.trigger?.event) },
+        { type: "slider", labelKey: "cmdauto.jobEventCooldownLabel", min: 0, max: CFG.MAX_EVENT_COOLDOWN_SECONDS, step: 5, defaultValue: clampNum(job.trigger?.cooldownSeconds, 0, CFG.MAX_EVENT_COOLDOWN_SECONDS, CFG.DEFAULT_EVENT_COOLDOWN_SECONDS) },
         { type: "slider", labelKey: "cmdauto.jobIntervalLabel", min: CFG.MIN_INTERVAL_TICKS, max: CFG.MAX_INTERVAL_TICKS, step: 10, defaultValue: clampNum(job.intervalTicks, CFG.MIN_INTERVAL_TICKS, CFG.MAX_INTERVAL_TICKS, CFG.DEFAULT_INTERVAL_TICKS) },
         { type: "dropdown", labelKey: "cmdauto.jobModeLabel", optionKeys: CFG.MODE_TYPES.map(m => MODE_LABEL_KEYS[m]), defaultIndex: modeIndex(job.mode) },
         { type: "slider", labelKey: "cmdauto.jobCountLimitLabel", min: 1, max: CFG.MAX_COUNT, step: 1, defaultValue: clampNum(job.countLimit, 1, CFG.MAX_COUNT, CFG.DEFAULT_COUNT) },
@@ -266,7 +395,7 @@ export class CommandAutomationUI {
         { type: "toggle", labelKey: "cmdauto.jobEnabledLabel", defaultValue: job.enabled !== false },
       ],
       onCancel: () => NavigationManager.back(player),
-      onSubmit: ([name, command, interval, modeIdx, countLimit, durationSeconds, condIdx, condValue, enabled]) => {
+      onSubmit: ([name, command, triggerIdx, eventIdx, cooldown, interval, modeIdx, countLimit, durationSeconds, condIdx, condValue, enabled]) => {
         const payload = {
           name: String(name ?? "").trim(),
           command: String(command ?? "").trim(),
@@ -275,6 +404,7 @@ export class CommandAutomationUI {
           countLimit: Number(countLimit),
           durationSeconds: Number(durationSeconds),
           condition: { type: conditionTypeFromIndex(condIdx), value: Number(condValue) },
+          trigger: { type: triggerFromIndex(triggerIdx), event: eventFromIndex(eventIdx), cooldownSeconds: Number(cooldown) },
           enabled: Boolean(enabled),
           createdBy: player.name,
           resetRuntime: !isEdit || Boolean(enabled),

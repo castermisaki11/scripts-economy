@@ -45,7 +45,7 @@
 Minecraft Bedrock **behavior pack** แบบ Script API ล้วน ๆ (ES modules ไม่มี transpile/bundler) ให้เศรษฐกิจครบชุด: เงิน/ธนาคารกลาง ร้านซื้อ-ขาย ตลาดผู้เล่น อาชีพ คลาส/สเตตัส 3 ระบบเลเวล เควส 4 แบบ (Bounty/Daily/Weekly/Chain) + Achievement, บ้าน/วาป, เก็บของอัตโนมัติ, สแกนแร่, ระบบ admin
 
 - **Entry:** `manifest.json` → `scripts/index.js` · dependencies `@minecraft/server 2.9.0`, `@minecraft/server-ui 2.1.0`, `min_engine_version [1,26,40]`, capability `script_eval`
-- **version:** `package.json` → `1.8.3` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
+- **version:** `package.json` → `1.8.4` → sync ไป `manifest.header.version`/`modules[].version` + `scripts/core/constants.js:ADDON_VERSION` (`tools/bump-version.mjs`) ทุกตัวตรงกันแล้ว
 - **currency:** DP `"money"` ต่อ player + world DP `"bank"` (ภาษีทุกแหล่งเข้าธนาคารกลาง) + scoreboard objective `"prakan_money"` สำหรับ leaderboard
 - **UI:** หนังสือ `minecraft:paper` nameTag `ZEN` + คำสั่ง `prakan:*` 34 คำสั่ง (build no-admin เหลือ 30) · ทุกข้อความผ่าน `t()` locale ภาษาไทย
 - **Build:** `node tools/build-mcpack.mjs` → `dist/*.mcpack` 2 แบบ — full กับ no-admin (ต่างกันแค่ `ADMIN_FEATURES_ENABLED` ถูก rewrite ชั่วคราว)
@@ -74,7 +74,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 - **ลำดับ load-bearing:** `registerCommands` ต้องมาหลัง `mainUi` · ทุกไฟล์คำสั่งต้อง `definePlayerCommand()` ก่อน `installCommands()` เพราะ `installed` guard ทำให้เรียกซ้ำไม่มีผล
 - **startup event:** registry ทำ `registerEnum(name, values)` ทุกตัวก่อน `registerCommand` แล้ว try/catch ต่อคำสั่ง (`[Commands] registered <name>` / `FAILED ...`)
-- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.8.3[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
+- **worldLoad event:** `core/worldLoad.js` log `[Addon] mcpe-economy-system v1.8.4[ (no-admin)]` แล้วรัน callback ตามลำดับ Register พร้อม try/catch — ได้แก่สร้าง objective `prakan_money` (`economyUtils`) และ `gamerule sendcommandfeedback false` (`index.js`)
 - **subscribeSafe** (`core/eventGuard.js`) ใช้เฉพาะ `world.afterEvents[*]`: ลองชื่อ event ตาม array (เช่น `BLOCK_BREAK_EVENTS = ["playerBlockBreak","playerBreakBlock"]`) แล้ว warn ถ้าไม่มี · `system.beforeEvents.startup` subscribe ตรง ๆ
 - `index.js` import `./database/Init` แล้ว → มี playerSpawn (โหลด) + `beforeEvents.playerLeave` (เซฟก่อนออก) ของชั้น database (ดูข้อ 7)
 ## 3. แผนที่โฟลเดอร์
@@ -111,7 +111,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `affinityConfig.js` | `AFFINITY_CONFIG` | `expToNext = floor(100 × level^1.2)` · อาวุธ 6 หมวด / ชุดเกราะ 3 หมวด · passive 9 หมวด × 5 tier (level 5/10/20/30/50) · stat growth 9 หมวด × 5 level (10/20/30/40/50) · anti-farm cooldown 20 ticks, ติด entity เดิม 3/5/8 ครั้ง → ได้ exp 100%/50%/25% |
 | `mobScalingConfig.js` | `MOB_SCALING_CONFIG` | สเกล HP/damage ของมอนสเตอร์ตาม level band ของพื้นที่ (ดู `systems/mobScaling.js`) |
 | `gearAffixConfig.js` | `GEAR_AFFIX_CONFIG` | ค่ากำหนด affix/roll ของอุปกรณ์ที่สวมใส่ (ดู `core/gearAffixes.js`, `core/gearRolls.js`) |
-| `commandAutomationConfig.js` | `COMMAND_AUTOMATION_CONFIG` | งานคอมมานอัตโนมัติ Admin: limit jobs/presets/logs, interval 10-200 tick, โหมด forever/count/duration, เงื่อนไข, blacklist คำสั่งเสี่ยง, key `cmdAuto:data` |
+| `commandAutomationConfig.js` | `COMMAND_AUTOMATION_CONFIG` | งานคอมมานอัตโนมัติ Admin: limit jobs/presets/logs, trigger interval/event, interval 10-200 tick, โหมด forever/count/duration, เงื่อนไข, template vars, blacklist คำสั่งเสี่ยง, key `cmdAuto:data` |
 
 **เส้นโค้งเลเวล 3 ระบบแยกกัน:** player `floor(300×level)` ไม่ cap · job `round(180×1.055^(level-1))` cap 50 (~44k EXP ถึง L50) · affinity `round(120×1.05^(level-1))` cap 50 (~25k EXP/หมวด, จูน v1.7.0) — ตรวจทั้ง 3 เส้นด้วย `npm run balance`
 
@@ -143,7 +143,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 
 | ไฟล์ | สิ่งที่ให้ |
 |---|---|
-| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.8.3"` |
+| `constants.js` | `TICKS_PER_SECOND=20`, `ADMIN_TAG="admin"`, `BANK_DYNAMIC_PROPERTY_KEY="bank"`, `MENU_BOOK_ITEM_ID="minecraft:paper"`, `MENU_BOOK_NAME_TAG="ZEN"`, `ADDON_VERSION="1.8.4"` |
 | `economyUtils.js` | `getMoney/setMoney/changeMoney/addMoney/removeMoney` (DP `"money"`, clamp ≥0) · `depositToBank/withdrawFromBank` (world `"bank"`, ถอนเกิน clamp + warn) · inventory count/remove/add · `getTagPriceMultiplier` (คูณทุก tag ที่ตรง) · leaderboard `getTopMoney/getMoneyRank` (objective `"prakan_money"`) |
 | `statUtils.js` | จุดเดียวของ 20 key `rpg:*` + `STAT_GROUP` + `getStatBonuses()` (รวม affinity) · สูตร `points × perPoint → clamp → ×1.25 ถ้าคลาสถนัด → +perk` · cache ต่อ tick |
 | `affinityUtils.js` | `affinity:data` / `affinity:afk` · `expToNextLevel = floor(100×level^1.2)` cap 50 · กันฟาร์ม 100/50/25% ตามจำนวน hit ซ้ำ · `calculateStatGrowth` / `calculatePassiveBonuses` |
@@ -252,7 +252,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `oreScanner.js` | สแกนแร่ลูกบาศก์ radius 1–8 ทุก 40 ticks แสดงบน action bar | `class OreScanner` สร้างโดย `mainUi.js` · `(2r+1)³` สูงสุด 4,913 blocks/รอบ |
 | `scoreboard.js` | objective `kills/deaths/mined/level` + action bar 5 วิหลังตาย/ฆ่า | `ensureObjective()` **ไม่ได้ export** |
 | `adminEnchant.js` | เอนช้านต์เกราะ+กระเป๋าทุกชิ้นตาม `ENCHANT_MASTER_ORDER` (level สูงสุด 10) | `safeAsync` + `getContainerSize` **ไม่ได้ import/ไม่มีอยู่จริง** → พังตอน evaluate |
-| `commandAutomation.js` | คอมมานอัตโนมัติ Admin: Jobs หลายงาน, Preset/Macro, เงื่อนไขก่อนรัน, Log+Blacklist, โหมด forever/count/duration | world DP `cmdAuto:data` · interval 10-200 tick · rehydrate ตอน worldLoad (เฉพาะ `ADMIN_FEATURES_ENABLED`) · UI `ui/components/commandAutomationUi.js` |
+| `commandAutomation.js` | คอมมานอัตโนมัติ Admin: Jobs หลายงาน, Trigger interval/event, Template Variables, เงื่อนไขก่อนรัน, Preset/Macro, Log+Blacklist, โหมด forever/count/duration, Dashboard+Dry Run | world DP `cmdAuto:data` · event: playerJoin/playerLevelUp/questComplete/bossKill · rehydrate ตอน worldLoad (เฉพาะ `ADMIN_FEATURES_ENABLED`) · UI `ui/components/commandAutomationUi.js` |
 | `newPlayerRewards.js` / `ownerSetup.js` | แจกหนังสือเมนูครั้งเดียว (tag `got_ui_*`) · auto-tag `admin` ให้ `castermisaki897` (ปิดใน no-admin) | `playerSpawn` เฉพาะ `initialSpawn` |
 | `effectResetOnJoinLeave.js` | purge บัฟตอน spawn/leave ต้องคู่กับ `effect @s clear` | ไม่งั้น `buffManager` ใส่บัฟกลับภายใน 1 วิ |
 | `questSystem.js` | **facade** re-export 13 API + `import "./quests/events"` | ดูข้อ 10 |

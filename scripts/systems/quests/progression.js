@@ -20,6 +20,7 @@ import { getJobBridge } from "./jobBridge";
 import { formatQuestReward, achievementName } from "./display";
 import { STAT_CONFIG } from "../../config/statConfig";
 import { addPlayerExp } from "../playerLevel";
+import { triggerCommandAutomationEvent } from "../commandAutomation";
 
 /* =========================
    REWARD / COMPLETION — จุดกลางเดียวที่จ่ายรางวัลเควส (Phase 2: เพิ่ม EXP ->
@@ -105,6 +106,12 @@ export function grantQuestReward(player, data, quest) {
   // fallback เฉพาะเควสข้อมูลเก่าที่ไม่มี field exp
   const playerExp = Math.max(0, Math.floor(quest.reward?.exp ?? STAT_CONFIG.LEVEL.EXP_PER_QUEST));
   addPlayerExp(player, playerExp);
+
+  try {
+    triggerCommandAutomationEvent("questComplete", { player, playerName: player.name, eventName: "questComplete" });
+  } catch (error) {
+    console.warn("[QuestProgression] commandAutomation trigger error:", error);
+  }
 }
 
 // ใช้กับ Achievement เท่านั้น (checkAchievementsForStat()) — จ่ายรางวัลผ่าน

@@ -30,6 +30,7 @@ import { subscribeSafe, BLOCK_BREAK_EVENTS } from "../core/eventGuard";
 import { TICKS_PER_SECOND } from "../core/constants";
 import { getMobKillExp } from "../data/mobExpTable";
 import { getLastAttacker, clearLastAttacker, resolveLastAttacker } from "../core/lastAttackerTracker";
+import { triggerCommandAutomationEvent } from "./commandAutomation";
 
 /**
  * ใส่ EXP ให้ผู้เล่น — จัดการ level up ทั้งหมด (แต้มฟรี/milestone/แจ้งเตือน)
@@ -86,6 +87,12 @@ function applyPlayerExp(player, amount) {
 
   // mirror objective กระดานอันดับ (Top Level) — sync ผ่าน setter กลาง
   updateLevelMirror(player);
+
+  try {
+    triggerCommandAutomationEvent("playerLevelUp", { player, playerName: player.name, eventName: "playerLevelUp", level: result.level });
+  } catch (error) {
+    console.warn("[PlayerLevel] commandAutomation trigger error:", error);
+  }
 }
 
 /* =========================
