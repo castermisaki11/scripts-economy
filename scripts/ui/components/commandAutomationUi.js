@@ -237,7 +237,7 @@ export class CommandAutomationUI {
     });
   }
 
-  showJobEditor(player, existingJob) {
+  async showJobEditor(player, existingJob) {
     if (!player?.isValid) return;
     const isEdit = !!existingJob;
     const job = existingJob ?? {
@@ -251,7 +251,8 @@ export class CommandAutomationUI {
       enabled: true,
     };
 
-    return createModalPrompt(player, {
+    try {
+      return await createModalPrompt(player, {
       titleKey: isEdit ? "cmdauto.jobEditTitle" : "cmdauto.jobCreateTitle",
       fields: [
         { type: "textField", labelKey: "cmdauto.jobNameLabel", placeholder: t("cmdauto.jobNamePlaceholder"), defaultValue: job.name ?? "" },
@@ -259,7 +260,7 @@ export class CommandAutomationUI {
         { type: "slider", labelKey: "cmdauto.jobIntervalLabel", min: CFG.MIN_INTERVAL_TICKS, max: CFG.MAX_INTERVAL_TICKS, step: 10, defaultValue: clampNum(job.intervalTicks, CFG.MIN_INTERVAL_TICKS, CFG.MAX_INTERVAL_TICKS, CFG.DEFAULT_INTERVAL_TICKS) },
         { type: "dropdown", labelKey: "cmdauto.jobModeLabel", optionKeys: CFG.MODE_TYPES.map(m => MODE_LABEL_KEYS[m]), defaultIndex: modeIndex(job.mode) },
         { type: "slider", labelKey: "cmdauto.jobCountLimitLabel", min: 1, max: CFG.MAX_COUNT, step: 1, defaultValue: clampNum(job.countLimit, 1, CFG.MAX_COUNT, CFG.DEFAULT_COUNT) },
-        { type: "slider", labelKey: "cmdauto.jobDurationLabel", min: 1, max: CFG.MAX_DURATION_SECONDS, step: 5, defaultValue: clampNum(job.durationSeconds, 1, CFG.MAX_DURATION_SECONDS, CFG.DEFAULT_DURATION_SECONDS) },
+        { type: "slider", labelKey: "cmdauto.jobDurationLabel", min: 5, max: CFG.MAX_DURATION_SECONDS, step: 5, defaultValue: clampNum(job.durationSeconds, 5, CFG.MAX_DURATION_SECONDS, CFG.DEFAULT_DURATION_SECONDS) },
         { type: "dropdown", labelKey: "cmdauto.jobConditionLabel", optionKeys: CFG.CONDITION_TYPES.map(c => CONDITION_LABEL_KEYS[c]), defaultIndex: conditionIndex(job.condition?.type) },
         { type: "slider", labelKey: "cmdauto.jobConditionValueLabel", min: 0, max: 500, step: 1, defaultValue: clampNum(job.condition?.value, 0, 500, 0) },
         { type: "toggle", labelKey: "cmdauto.jobEnabledLabel", defaultValue: job.enabled !== false },
@@ -295,6 +296,11 @@ export class CommandAutomationUI {
         return NavigationManager.back(player);
       },
     });
+    } catch (error) {
+      console.warn("[CommandAutomationUI] showJobEditor error:", error);
+      showError(player, t("ui.errorOccurred"));
+      return NavigationManager.back(player);
+    }
   }
 
   showPresetsMenu(player) {

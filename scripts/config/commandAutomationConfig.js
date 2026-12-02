@@ -27,6 +27,7 @@ export const COMMAND_AUTOMATION_CONFIG = {
   MAX_DURATION_SECONDS: 3600,
   DEFAULT_COUNT: 10,
   DEFAULT_DURATION_SECONDS: 60,
+  MODE_TYPES: ["forever", "count", "duration"],
 
   // เงื่อนไขก่อนรัน (แบบง่าย ใช้ใน UI)
   CONDITION_TYPES: [
