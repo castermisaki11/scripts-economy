@@ -38,6 +38,7 @@ import { showConfirm } from "../../core/confirmDialog";
 import { addMoney } from "../../core/economyUtils";
 import { addPlayerExp } from "../../systems/playerLevel";
 import { enchantPlayerAllGear } from "../../systems/adminEnchant";
+import { CommandAutomationUI } from "./commandAutomationUi";
 
 /**
  * Helper กลางสำหรับแสดง UI เลือกผู้เล่นออนไลน์ — ใช้ซ้ำในหลายฟังก์ชัน
@@ -83,6 +84,7 @@ export class AdminUI {
     this.uiOpenMap = uiOpenMap;
     this.oreScanner = oreScanner;
     this.invUI = invUI; // เมนูเช็คของผู้เล่น — อยู่หน้าแรกของเมนู Admin
+    this.commandUI = new CommandAutomationUI();
   }
 
   /* =========================
@@ -120,9 +122,8 @@ export class AdminUI {
             return this.showGameruleMenu(player);
 
           case "command":
-            // showCommandUI เป็นโมดัลทำครั้งเดียวจบ ไม่ push (ดูหมายเหตุ
-            // ด้านบน — X/จบการทำงาน = close() ทั้งสแตก เหมือนเดิม)
-            return this.showCommandUI(player);
+            NavigationManager.push(player, () => this.showMainMenu(player));
+            return this.commandUI.showMainMenu(player);
 
           case "tpPlayer":
             NavigationManager.push(player, () => this.showMainMenu(player));
@@ -246,33 +247,6 @@ export class AdminUI {
         try {
           player.dimension.runCommand("kill @e[type=item]");
           showSuccess(player, t("adminui.killItemSuccess"));
-        } catch {
-          showError(player, t("adminui.commandError"));
-        }
-
-        return NavigationManager.close(player);
-      }
-    });
-  }
-
-  /* =========================
-     Command UI
-  ========================= */
-  showCommandUI(player) {
-    return createAmountPrompt(player, {
-      titleKey: "adminui.commandTitle",
-      promptKey: "adminui.commandPrompt",
-      placeholder: t("adminui.commandPlaceholder"),
-      onCancel: () => NavigationManager.close(player),
-      onSubmit: (value) => {
-        let cmd = value?.trim();
-        if (!cmd) return NavigationManager.close(player);
-
-        if (cmd.startsWith("/")) cmd = cmd.slice(1);
-
-        try {
-          player.dimension.runCommand(cmd);
-          showSuccess(player, t("adminui.commandSuccess", { cmd }));
         } catch {
           showError(player, t("adminui.commandError"));
         }

@@ -23,3 +23,4 @@ export {
 export { MENU_TOGGLE_GROUPS } from "./menuToggleConfig";
 export { MOB_SCALING_CONFIG } from "./mobScalingConfig";
 export { GEAR_AFFIX_CONFIG } from "./gearAffixConfig";
+export { COMMAND_AUTOMATION_CONFIG } from "./commandAutomationConfig";

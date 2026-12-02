@@ -11,6 +11,7 @@ import "./systems/combatAttributes";
 import "./systems/affinitySystem";
 import "./systems/effectResetOnJoinLeave";
 import "./systems/mobScaling";
+import "./systems/commandAutomation";
 import "./commands/registerCommands";
 
 import { world } from "@minecraft/server";
