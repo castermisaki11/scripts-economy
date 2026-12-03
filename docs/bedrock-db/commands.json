@@ -11,8 +11,8 @@
       "description": "Controls screen titles using plain text.",
       "syntax": ["/title <player: target> clear", "/title <player: target> reset", "/title <player: target> <titleLocation: TitleSet> <titleText: message>", "/title <player: target> times <fadeIn: int> <stay: int> <fadeOut: int>"],
       "args": { "titleLocation": "title | subtitle | actionbar", "fadeIn/stay/fadeOut": "ticks, defaults 10/70/20" },
-      "examples": ["/title @a title Welcome!", "/title @a actionbar §eAntiLag: cleared items"],
-      "projectNotes": ["Preferred for simple actionbar text. Avoid parser-sensitive chars in automation."],
+      "examples": ["/title @a title Welcome!", "/title @a actionbar §l§e✦ AntiLag §r§fเคลียร์ไอเทมตกพื้นแล้ว §a✓"],
+      "projectNotes": ["Preferred for simple actionbar text. Avoid parser-sensitive chars in automation (brackets like [AntiLag] broke /say)."],
       "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/title?view=minecraft-bedrock-stable"
     },
     {
@@ -21,7 +21,7 @@
       "description": "Controls screen titles using JSON rawtext.",
       "syntax": ["/titleraw <player: target> clear", "/titleraw <player: target> reset", "/titleraw <player: target> <titleLocation: TitleRawSet> <raw json titleText: json>", "/titleraw <player: target> times <fadeIn: int> <stay: int> <fadeOut: int>"],
       "args": { "titleLocation": "title | subtitle | actionbar", "raw json titleText": "JSON rawtext" },
-      "examples": ["/titleraw @a actionbar {\"rawtext\":[{\"text\":\"§eAntiLag: cleared items\"}]}"],
+      "examples": ["/titleraw @a actionbar {\"rawtext\":[{\"text\":\"§l§e✦ AntiLag §r§fเคลียร์ไอเทมตกพื้นแล้ว §a✓\"}]}"],
       "projectNotes": ["Use when you need rawtext/translate/score; for plain text prefer /title."],
       "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/titleraw?view=minecraft-bedrock-stable"
     },
