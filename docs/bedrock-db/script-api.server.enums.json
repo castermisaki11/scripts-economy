@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "fetchedAt": "2026-12-03",
+    "module": "@minecraft/server",
+    "projectVersion": "2.9.0",
+    "sourceBase": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/",
+    "note": "Common enums/constants used by this project or frequently needed. Verify availability against project version."
+  },
+  "enums": {
+    "GameMode": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/gamemode?view=minecraft-bedrock-stable",
+      "values": ["Adventure", "Creative", "Spectator", "Survival"],
+      "usage": "player.getGameMode(), player.setGameMode(GameMode.Creative), world.getPlayers({ gameMode: GameMode.Survival })"
+    },
+    "Difficulty": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/difficulty?view=minecraft-bedrock-stable",
+      "values": ["Peaceful", "Easy", "Normal", "Hard"]
+    },
+    "Direction": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/direction?view=minecraft-bedrock-stable",
+      "values": ["Down", "East", "North", "South", "Up", "West"]
+    },
+    "EquipmentSlot": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/equipmentslot?view=minecraft-bedrock-stable",
+      "values": ["Head", "Chest", "Legs", "Feet", "Offhand", "Mainhand", "Body"]
+    },
+    "EntityComponentTypes": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entitycomponenttypes?view=minecraft-bedrock-stable",
+      "note": "See script-api.server.components.json for full map"
+    },
+    "ItemLockMode": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemlockmode?view=minecraft-bedrock-stable",
+      "values": ["inventory", "none", "slot"]
+    },
+    "WeatherType": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/weathertype?view=minecraft-bedrock-stable",
+      "values": ["Clear", "Rain", "Thunder"]
+    },
+    "TimeOfDay": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/timeofday?view=minecraft-bedrock-stable",
+      "values": ["Day", "Noon", "Sunset", "Night", "Midnight", "Sunrise"]
+    },
+    "ObjectiveSortOrder": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/objectivesortorder?view=minecraft-bedrock-stable",
+      "values": ["Ascending", "Descending"]
+    },
+    "DisplaySlotId": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/displayslotid?view=minecraft-bedrock-stable",
+      "values": ["BelowName", "List", "Sidebar"]
+    },
+    "InputPermissionCategory": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/inputpermissioncategory?view=minecraft-bedrock-stable",
+      "values": ["Camera", "Dismount", "LateralMovement", "Mount", "MoveBackward", "MoveForward", "MoveLeft", "MoveRight", "Jump", "Sneak"]
+    },
+    "PlayerPermissionLevel": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/playerpermissionlevel?view=minecraft-bedrock-stable",
+      "note": "Player's permission level (Visitor/Member/Operator in some contexts). Verify exact values in docs for your version."
+    },
+    "CommandPermissionLevel": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/commandpermissionlevel?view=minecraft-bedrock-stable",
+      "note": "Used by player.commandPermissionLevel and custom commands."
+    }
+  },
+  "constants": {
+    "TicksPerSecond": { "value": 20, "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable" },
+    "TicksPerDay": { "value": 24000, "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable" }
+  }
+}

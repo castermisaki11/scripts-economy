@@ -6,64 +6,37 @@
     "minecraftServerUi": "2.1.0"
   },
   "sources": [
-    {
-      "name": "Script API Reference Landing",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "@minecraft/server Module",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "@minecraft/server.System",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/system?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "@minecraft/server-ui Module",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/minecraft-server-ui?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "@minecraft/server-ui.ActionFormData",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/actionformdata?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "@minecraft/server-ui.MessageFormData",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/messageformdata?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "@minecraft/server-ui.ModalFormData",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/modalformdata?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "Commands List",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "title Command",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/title?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "titleraw Command",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/titleraw?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    },
-    {
-      "name": "Popular Commands",
-      "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/commandspopularcommands?view=minecraft-bedrock-stable",
-      "type": "official-doc"
-    }
+    { "name": "Script API Reference Landing", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "@minecraft/server Module", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "World", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/world?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "System", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/system?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Player", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Entity", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entity?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Dimension", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/dimension?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "ItemStack", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemstack?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Container", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/container?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Block", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/block?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Scoreboard", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/scoreboard?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "WorldAfterEvents", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/worldafterevents?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "WorldBeforeEvents", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/worldbeforeevents?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "EntityComponentTypes", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entitycomponenttypes?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "EntityInventoryComponent", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entityinventorycomponent?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "EntityEquippableComponent", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entityequippablecomponent?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "EquipmentSlot", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/equipmentslot?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "GameMode", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/gamemode?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "@minecraft/server-ui Module", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/minecraft-server-ui?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "ActionFormData", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/actionformdata?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "MessageFormData", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/messageformdata?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "ModalFormData", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/modalformdata?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Commands List", "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "title Command", "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/title?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "titleraw Command", "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/titleraw?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "say Command", "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/say?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "Popular Commands", "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/commandspopularcommands?view=minecraft-bedrock-stable", "type": "official-doc" }
   ],
   "notes": [
     "Microsoft Learn pages may show newer module versions than this project uses.",
-    "Always verify API availability against manifest versions in this repo."
+    "Always verify API availability against manifest versions in this repo.",
+    "Curated DB - not a full mirror of all Script API pages; expand as needed with official sources."
   ]
 }

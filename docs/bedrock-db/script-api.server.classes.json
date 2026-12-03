@@ -1,0 +1,304 @@
+{
+  "meta": {
+    "fetchedAt": "2026-12-03",
+    "module": "@minecraft/server",
+    "projectVersion": "2.9.0",
+    "sourceBase": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/",
+    "view": "minecraft-bedrock-stable",
+    "note": "Curated from official docs. Check manifest version compatibility before using newer APIs."
+  },
+  "classes": {
+    "World": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/world?view=minecraft-bedrock-stable",
+      "description": "Wraps world state: dimensions and environment.",
+      "properties": [
+        { "name": "afterEvents", "type": "WorldAfterEvents", "readonly": true, "notes": ["Readable in early-execution mode"] },
+        { "name": "beforeEvents", "type": "WorldBeforeEvents", "readonly": true, "notes": ["Readable in early-execution mode"] },
+        { "name": "gameRules", "type": "GameRules", "readonly": true },
+        { "name": "isHardcore", "type": "boolean", "readonly": true },
+        { "name": "scoreboard", "type": "Scoreboard", "readonly": true },
+        { "name": "structureManager", "type": "StructureManager", "readonly": true }
+      ],
+      "methods": [
+        { "name": "clearDynamicProperties", "signature": "clearDynamicProperties(): void" },
+        { "name": "getAbsoluteTime", "signature": "getAbsoluteTime(): number" },
+        { "name": "getAllPlayers", "signature": "getAllPlayers(): Player[]", "notes": ["Throws CommandError, InvalidArgumentError"] },
+        { "name": "getDay", "signature": "getDay(): number" },
+        { "name": "getDefaultSpawnLocation", "signature": "getDefaultSpawnLocation(): Vector3" },
+        { "name": "getDifficulty", "signature": "getDifficulty(): Difficulty" },
+        { "name": "getDimension", "signature": "getDimension(dimensionId: string): Dimension", "notes": ["dimensionId: overworld|nether|the_end or minecraft:*"] },
+        { "name": "getDynamicProperty", "signature": "getDynamicProperty(identifier: string): boolean | number | string | Vector3 | undefined" },
+        { "name": "getDynamicPropertyIds", "signature": "getDynamicPropertyIds(): string[]" },
+        { "name": "getDynamicPropertyTotalByteCount", "signature": "getDynamicPropertyTotalByteCount(): number" },
+        { "name": "getEntity", "signature": "getEntity(id: string): Entity | undefined" },
+        { "name": "getMoonPhase", "signature": "getMoonPhase(): MoonPhase" },
+        { "name": "getPlayers", "signature": "getPlayers(options?: EntityQueryOptions): Player[]", "notes": ["Throws CommandError, InvalidArgumentError"] },
+        { "name": "getTimeOfDay", "signature": "getTimeOfDay(): number", "returns": "0-24000 ticks" },
+        { "name": "playMusic", "signature": "playMusic(trackId: string, musicOptions?: MusicOptions): void", "notes": ["Stable signature; experimental may return SoundInstance"] },
+        { "name": "queueMusic", "signature": "queueMusic(trackId: string, musicOptions?: MusicOptions): void" },
+        { "name": "sendMessage", "signature": "sendMessage(message: (RawMessage | string)[] | RawMessage | string): void" },
+        { "name": "setAbsoluteTime", "signature": "setAbsoluteTime(absoluteTime: number): void" },
+        { "name": "setDefaultSpawnLocation", "signature": "setDefaultSpawnLocation(spawnLocation: Vector3): void" },
+        { "name": "setDifficulty", "signature": "setDifficulty(difficulty: Difficulty): void" },
+        { "name": "setDynamicProperties", "signature": "setDynamicProperties(values: Record<string, boolean | number | string | Vector3 | undefined>): void" },
+        { "name": "setDynamicProperty", "signature": "setDynamicProperty(identifier: string, value?: boolean | number | string | Vector3): void" },
+        { "name": "setTimeOfDay", "signature": "setTimeOfDay(timeOfDay: number | TimeOfDay): void" },
+        { "name": "stopMusic", "signature": "stopMusic(): void" }
+      ]
+    },
+    "System": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/system?view=minecraft-bedrock-stable",
+      "description": "System-level events and scheduling.",
+      "properties": [
+        { "name": "afterEvents", "type": "SystemAfterEvents", "readonly": true },
+        { "name": "beforeEvents", "type": "SystemBeforeEvents", "readonly": true },
+        { "name": "currentTick", "type": "number", "readonly": true },
+        { "name": "isEditorWorld", "type": "boolean", "readonly": true },
+        { "name": "serverSystemInfo", "type": "SystemInfo", "readonly": true }
+      ],
+      "methods": [
+        { "name": "run", "signature": "run(callback: () => void): number", "returns": "runId" },
+        { "name": "runInterval", "signature": "runInterval(callback: () => void, tickInterval?: number): number", "returns": "runId" },
+        { "name": "runTimeout", "signature": "runTimeout(callback: () => void, tickDelay?: number): number", "returns": "runId" },
+        { "name": "runJob", "signature": "runJob(generator: Generator<void, void, void>): number", "returns": "jobId" },
+        { "name": "clearRun", "signature": "clearRun(runId: number): void" },
+        { "name": "clearJob", "signature": "clearJob(jobId: number): void" },
+        { "name": "waitTicks", "signature": "waitTicks(ticks: number): Promise<void>", "notes": ["min 1 tick"] },
+        { "name": "sendScriptEvent", "signature": "sendScriptEvent(id: string, message: string): void" }
+      ]
+    },
+    "Player": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/player?view=minecraft-bedrock-stable",
+      "extends": "Entity",
+      "description": "Represents a player in the world.",
+      "properties": [
+        { "name": "camera", "type": "Camera", "readonly": true },
+        { "name": "clientSystemInfo", "type": "ClientSystemInfo", "readonly": true },
+        { "name": "commandPermissionLevel", "type": "CommandPermissionLevel" },
+        { "name": "graphicsMode", "type": "GraphicsMode", "readonly": true },
+        { "name": "inputInfo", "type": "InputInfo", "readonly": true },
+        { "name": "inputPermissions", "type": "PlayerInputPermissions", "readonly": true },
+        { "name": "isEmoting", "type": "boolean", "readonly": true },
+        { "name": "isFlying", "type": "boolean", "readonly": true },
+        { "name": "isGliding", "type": "boolean", "readonly": true },
+        { "name": "isJumping", "type": "boolean", "readonly": true },
+        { "name": "level", "type": "number", "readonly": true },
+        { "name": "name", "type": "string", "readonly": true },
+        { "name": "onScreenDisplay", "type": "ScreenDisplay", "readonly": true },
+        { "name": "playerPermissionLevel", "type": "PlayerPermissionLevel", "readonly": true },
+        { "name": "selectedSlotIndex", "type": "number" },
+        { "name": "totalXpNeededForNextLevel", "type": "number", "readonly": true },
+        { "name": "xpEarnedAtCurrentLevel", "type": "number", "readonly": true }
+      ],
+      "methods": [
+        { "name": "addExperience", "signature": "addExperience(amount: number): number", "notes": ["amount bounds -16777216..16777216"] },
+        { "name": "addLevels", "signature": "addLevels(amount: number): number" },
+        { "name": "getGameMode", "signature": "getGameMode(): GameMode" },
+        { "name": "getItemCooldown", "signature": "getItemCooldown(cooldownCategory: string): number" },
+        { "name": "getSpawnPoint", "signature": "getSpawnPoint(): DimensionLocation | undefined" },
+        { "name": "getTotalXp", "signature": "getTotalXp(): number" },
+        { "name": "playSound", "signature": "playSound(soundId: SoundDefinition | string, soundOptions?: PlayerSoundOptions): SoundInstance" },
+        { "name": "resetLevel", "signature": "resetLevel(): void" },
+        { "name": "sendMessage", "signature": "sendMessage(message: (RawMessage | string)[] | RawMessage | string): void" },
+        { "name": "setGameMode", "signature": "setGameMode(gameMode?: GameMode): void" },
+        { "name": "setSpawnPoint", "signature": "setSpawnPoint(spawnPoint?: DimensionLocation): void" },
+        { "name": "spawnParticle", "signature": "spawnParticle(effectName: string, location: Vector3, molangVariables?: MolangVariableMap): void" },
+        { "name": "startItemCooldown", "signature": "startItemCooldown(cooldownCategory: string, tickDuration: number): void" }
+      ],
+      "projectNotes": [
+        "Always guard with if (!player?.isValid) return;",
+        "Use player.sendMessage for player-targeted messages; world.sendMessage broadcasts to all."
+      ]
+    },
+    "Entity": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entity?view=minecraft-bedrock-stable",
+      "description": "Represents an entity (mob, player, minecart, etc.).",
+      "properties": [
+        { "name": "dimension", "type": "Dimension", "readonly": true },
+        { "name": "id", "type": "string", "readonly": true, "notes": ["Stable across loads; do not parse"] },
+        { "name": "isClimbing", "type": "boolean", "readonly": true },
+        { "name": "isFalling", "type": "boolean", "readonly": true },
+        { "name": "isInWater", "type": "boolean", "readonly": true },
+        { "name": "isOnGround", "type": "boolean", "readonly": true },
+        { "name": "isSleeping", "type": "boolean", "readonly": true },
+        { "name": "isSneaking", "type": "boolean" },
+        { "name": "isSprinting", "type": "boolean", "readonly": true },
+        { "name": "isSwimming", "type": "boolean", "readonly": true },
+        { "name": "isValid", "type": "boolean", "readonly": true },
+        { "name": "location", "type": "Vector3", "readonly": true },
+        { "name": "nameTag", "type": "string" },
+        { "name": "scoreboardIdentity", "type": "ScoreboardIdentity | undefined", "readonly": true },
+        { "name": "typeId", "type": "string", "readonly": true }
+      ],
+      "methods": [
+        { "name": "addEffect", "signature": "addEffect(effectType: EffectType | string, duration: number, options?: EntityEffectOptions): Effect | undefined" },
+        { "name": "addTag", "signature": "addTag(tag: string): boolean" },
+        { "name": "applyDamage", "signature": "applyDamage(amount: number, options?: EntityApplyDamageByProjectileOptions | EntityApplyDamageOptions): boolean" },
+        { "name": "applyImpulse", "signature": "applyImpulse(vector: Vector3): void" },
+        { "name": "applyKnockback", "signature": "applyKnockback(horizontalForce: VectorXZ, verticalStrength: number): void" },
+        { "name": "clearDynamicProperties", "signature": "clearDynamicProperties(): void" },
+        { "name": "extinguishFire", "signature": "extinguishFire(useEffects?: boolean): boolean" },
+        { "name": "getComponent", "signature": "getComponent(componentId: T): EntityComponentReturnType<T> | undefined" },
+        { "name": "getComponents", "signature": "getComponents(): EntityComponent[]" },
+        { "name": "getDynamicProperty", "signature": "getDynamicProperty(identifier: string): boolean | number | string | Vector3 | undefined" },
+        { "name": "getDynamicPropertyIds", "signature": "getDynamicPropertyIds(): string[]" },
+        { "name": "getDynamicPropertyTotalByteCount", "signature": "getDynamicPropertyTotalByteCount(): number" },
+        { "name": "getEffect", "signature": "getEffect(effectType: EffectType | string): Effect | undefined" },
+        { "name": "getEffects", "signature": "getEffects(): Effect[]" },
+        { "name": "getHeadLocation", "signature": "getHeadLocation(): Vector3" },
+        { "name": "getProperty", "signature": "getProperty(identifier: string): boolean | number | string | undefined" },
+        { "name": "getRotation", "signature": "getRotation(): Vector2" },
+        { "name": "getTags", "signature": "getTags(): string[]" },
+        { "name": "getVelocity", "signature": "getVelocity(): Vector3" },
+        { "name": "getViewDirection", "signature": "getViewDirection(): Vector3" },
+        { "name": "hasComponent", "signature": "hasComponent(componentId: string): boolean" },
+        { "name": "hasTag", "signature": "hasTag(tag: string): boolean" },
+        { "name": "kill", "signature": "kill(): boolean" },
+        { "name": "remove", "signature": "remove(): void" },
+        { "name": "removeEffect", "signature": "removeEffect(effectType: EffectType | string): boolean" },
+        { "name": "removeTag", "signature": "removeTag(tag: string): boolean" },
+        { "name": "runCommand", "signature": "runCommand(commandString: string): CommandResult" },
+        { "name": "setDynamicProperties", "signature": "setDynamicProperties(values: Record<string, boolean | number | string | Vector3 | undefined>): void" },
+        { "name": "setDynamicProperty", "signature": "setDynamicProperty(identifier: string, value?: boolean | number | string | Vector3): void" },
+        { "name": "setOnFire", "signature": "setOnFire(seconds: number, useEffects?: boolean): boolean" },
+        { "name": "setProperty", "signature": "setProperty(identifier: string, value: boolean | number | string): void" },
+        { "name": "setRotation", "signature": "setRotation(rotation: Vector2): void" },
+        { "name": "teleport", "signature": "teleport(location: Vector3, teleportOptions?: TeleportOptions): void" },
+        { "name": "triggerEvent", "signature": "triggerEvent(eventName: string): void" },
+        { "name": "tryTeleport", "signature": "tryTeleport(location: Vector3, teleportOptions?: TeleportOptions): boolean" }
+      ]
+    },
+    "Dimension": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/dimension?view=minecraft-bedrock-stable",
+      "description": "Represents a dimension (Overworld, Nether, The End).",
+      "properties": [
+        { "name": "heightRange", "type": "NumberRange", "readonly": true },
+        { "name": "id", "type": "string", "readonly": true },
+        { "name": "localizationKey", "type": "string", "readonly": true }
+      ],
+      "methods": [
+        { "name": "containsBlock", "signature": "containsBlock(volume: BlockVolumeBase, filter: BlockFilter, allowUnloadedChunks?: boolean): boolean" },
+        { "name": "createExplosion", "signature": "createExplosion(location: Vector3, radius: number, explosionOptions?: ExplosionOptions): boolean" },
+        { "name": "fillBlocks", "signature": "fillBlocks(volume: BlockVolumeBase, block: BlockPermutation | BlockType | string, options?: BlockFillOptions): ListBlockVolume" },
+        { "name": "getBlock", "signature": "getBlock(location: Vector3): Block | undefined" },
+        { "name": "getEntities", "signature": "getEntities(options?: EntityQueryOptions): Entity[]" },
+        { "name": "getEntitiesAtBlockLocation", "signature": "getEntitiesAtBlockLocation(location: Vector3): Entity[]" },
+        { "name": "getPlayers", "signature": "getPlayers(options?: EntityQueryOptions): Player[]" },
+        { "name": "isChunkLoaded", "signature": "isChunkLoaded(location: Vector3): boolean" },
+        { "name": "playSound", "signature": "playSound(soundId: string, location: Entity | Vector3, soundOptions?: WorldSoundOptions): SoundInstance" },
+        { "name": "runCommand", "signature": "runCommand(commandString: string): CommandResult", "notes": ["No leading slash"] },
+        { "name": "setBlockPermutation", "signature": "setBlockPermutation(location: Vector3, permutation: BlockPermutation): void" },
+        { "name": "setBlockType", "signature": "setBlockType(location: Vector3, blockType: BlockType | string): void" },
+        { "name": "setWeather", "signature": "setWeather(weatherType: WeatherType, duration?: number): void" },
+        { "name": "spawnEntity", "signature": "spawnEntity(identifier: string, location: Vector3, options?: SpawnEntityOptions): Entity" },
+        { "name": "spawnItem", "signature": "spawnItem(itemStack: ItemStack, location: Vector3): Entity" },
+        { "name": "spawnParticle", "signature": "spawnParticle(effectName: string, location: Vector3, molangVariables?: MolangVariableMap): void" }
+      ]
+    },
+    "ItemStack": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/itemstack?view=minecraft-bedrock-stable",
+      "description": "Defines a collection of items.",
+      "constructor": "new ItemStack(itemType: ItemType | string, amount?: number)",
+      "properties": [
+        { "name": "amount", "type": "number", "notes": ["1-255, clamped to max stack size"] },
+        { "name": "isStackable", "type": "boolean", "readonly": true },
+        { "name": "keepOnDeath", "type": "boolean" },
+        { "name": "lockMode", "type": "ItemLockMode" },
+        { "name": "maxAmount", "type": "number", "readonly": true },
+        { "name": "nameTag", "type": "string | undefined", "notes": ["Max 255 chars"] },
+        { "name": "type", "type": "ItemType", "readonly": true },
+        { "name": "typeId", "type": "string", "readonly": true }
+      ],
+      "methods": [
+        { "name": "clone", "signature": "clone(): ItemStack" },
+        { "name": "getCanDestroy", "signature": "getCanDestroy(): string[]" },
+        { "name": "getCanPlaceOn", "signature": "getCanPlaceOn(): string[]" },
+        { "name": "getComponent", "signature": "getComponent(componentId: T): ItemComponentReturnType<T> | undefined" },
+        { "name": "getComponents", "signature": "getComponents(): ItemComponent[]" },
+        { "name": "getDynamicProperty", "signature": "getDynamicProperty(identifier: string): boolean | number | string | Vector3 | undefined" },
+        { "name": "getLore", "signature": "getLore(): string[]" },
+        { "name": "getTags", "signature": "getTags(): string[]" },
+        { "name": "hasComponent", "signature": "hasComponent(componentId: string): boolean" },
+        { "name": "hasTag", "signature": "hasTag(tag: string): boolean" },
+        { "name": "isStackableWith", "signature": "isStackableWith(itemStack: ItemStack): boolean" },
+        { "name": "matches", "signature": "matches(itemName: string, states?: Record<string, boolean | number | string>): boolean" },
+        { "name": "setCanDestroy", "signature": "setCanDestroy(blockIdentifiers?: string[]): void" },
+        { "name": "setCanPlaceOn", "signature": "setCanPlaceOn(blockIdentifiers?: string[]): void" },
+        { "name": "setDynamicProperty", "signature": "setDynamicProperty(identifier: string, value?: boolean | number | string | Vector3): void" },
+        { "name": "setLore", "signature": "setLore(loreList?: (RawMessage | string)[]): void", "notes": ["Max 20 lines, 50 chars each"] }
+      ]
+    },
+    "Container": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/container?view=minecraft-bedrock-stable",
+      "description": "Represents a container that can hold item stacks.",
+      "properties": [
+        { "name": "emptySlotsCount", "type": "number", "readonly": true },
+        { "name": "isValid", "type": "boolean", "readonly": true },
+        { "name": "size", "type": "number", "readonly": true, "notes": ["Player inventory size is 36 (9 hotbar + 27)"] },
+        { "name": "weight", "type": "number", "readonly": true }
+      ],
+      "methods": [
+        { "name": "addItem", "signature": "addItem(itemStack: ItemStack): ItemStack | undefined", "returns": "Remainder or undefined if fully added" },
+        { "name": "clearAll", "signature": "clearAll(): void" },
+        { "name": "contains", "signature": "contains(itemStack: ItemStack): boolean" },
+        { "name": "find", "signature": "find(itemStack: ItemStack): number | undefined" },
+        { "name": "firstEmptySlot", "signature": "firstEmptySlot(): number | undefined" },
+        { "name": "getItem", "signature": "getItem(slot: number): ItemStack | undefined" },
+        { "name": "getSlot", "signature": "getSlot(slot: number): ContainerSlot" },
+        { "name": "moveItem", "signature": "moveItem(fromSlot: number, toSlot: number, toContainer: Container): void" },
+        { "name": "setItem", "signature": "setItem(slot: number, itemStack?: ItemStack): void" },
+        { "name": "swapItems", "signature": "swapItems(slot: number, otherSlot: number, otherContainer: Container): void" },
+        { "name": "transferItem", "signature": "transferItem(fromSlot: number, toContainer: Container): ItemStack | undefined" }
+      ]
+    },
+    "Block": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/block?view=minecraft-bedrock-stable",
+      "description": "Represents a block in a dimension.",
+      "properties": [
+        { "name": "dimension", "type": "Dimension", "readonly": true },
+        { "name": "isAir", "type": "boolean", "readonly": true },
+        { "name": "isLiquid", "type": "boolean", "readonly": true },
+        { "name": "isValid", "type": "boolean", "readonly": true },
+        { "name": "isWaterlogged", "type": "boolean", "readonly": true },
+        { "name": "localizationKey", "type": "string", "readonly": true },
+        { "name": "location", "type": "Vector3", "readonly": true },
+        { "name": "permutation", "type": "BlockPermutation", "readonly": true },
+        { "name": "type", "type": "BlockType", "readonly": true },
+        { "name": "typeId", "type": "string", "readonly": true },
+        { "name": "x", "type": "number", "readonly": true },
+        { "name": "y", "type": "number", "readonly": true },
+        { "name": "z", "type": "number", "readonly": true }
+      ],
+      "methods": [
+        { "name": "above", "signature": "above(steps?: number): Block | undefined" },
+        { "name": "below", "signature": "below(steps?: number): Block | undefined" },
+        { "name": "center", "signature": "center(): Vector3" },
+        { "name": "east/west/north/south", "signature": "east(steps?: number): Block | undefined (and west/north/south)" },
+        { "name": "getComponent", "signature": "getComponent(componentId: T): BlockComponentReturnType<T> | undefined" },
+        { "name": "getItemStack", "signature": "getItemStack(amount?: number, withData?: boolean): ItemStack | undefined" },
+        { "name": "getRedstonePower", "signature": "getRedstonePower(): number | undefined" },
+        { "name": "getTags", "signature": "getTags(): string[]" },
+        { "name": "hasTag", "signature": "hasTag(tag: string): boolean" },
+        { "name": "matches", "signature": "matches(blockName: string, states?: Record<string, boolean | number | string>): boolean" },
+        { "name": "offset", "signature": "offset(offset: Vector3): Block | undefined" },
+        { "name": "setPermutation", "signature": "setPermutation(permutation: BlockPermutation): void" },
+        { "name": "setType", "signature": "setType(blockType: BlockType | string): void" },
+        { "name": "setWaterlogged", "signature": "setWaterlogged(isWaterlogged: boolean): void" }
+      ]
+    },
+    "Scoreboard": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/scoreboard?view=minecraft-bedrock-stable",
+      "description": "Contains objectives and participants for the scoreboard.",
+      "methods": [
+        { "name": "addObjective", "signature": "addObjective(objectiveId: string, displayName?: string): ScoreboardObjective" },
+        { "name": "clearObjectiveAtDisplaySlot", "signature": "clearObjectiveAtDisplaySlot(displaySlotId: DisplaySlotId): ScoreboardObjective | undefined" },
+        { "name": "getObjective", "signature": "getObjective(objectiveId: string): ScoreboardObjective | undefined" },
+        { "name": "getObjectiveAtDisplaySlot", "signature": "getObjectiveAtDisplaySlot(displaySlotId: DisplaySlotId): ScoreboardObjectiveDisplayOptions | undefined" },
+        { "name": "getObjectives", "signature": "getObjectives(): ScoreboardObjective[]" },
+        { "name": "getParticipants", "signature": "getParticipants(): ScoreboardIdentity[]" },
+        { "name": "removeObjective", "signature": "removeObjective(objectiveId: ScoreboardObjective | string): boolean" },
+        { "name": "setObjectiveAtDisplaySlot", "signature": "setObjectiveAtDisplaySlot(displaySlotId: DisplaySlotId, objectiveDisplaySetting: ScoreboardObjectiveDisplayOptions): ScoreboardObjective | undefined" }
+      ]
+    }
+  }
+}

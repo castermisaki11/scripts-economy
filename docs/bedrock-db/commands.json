@@ -2,168 +2,247 @@
   "meta": {
     "fetchedAt": "2026-12-03",
     "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable",
-    "note": "Bedrock command syntax. Verify against target Minecraft version."
+    "note": "Bedrock command reference curated for this project. Verify syntax against target Minecraft version. Each command links to official docs."
   },
   "commands": [
     {
       "name": "title",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Controls screen titles using plain text.",
-      "syntax": [
-        "/title <player: target> clear",
-        "/title <player: target> reset",
-        "/title <player: target> <titleLocation: TitleSet> <titleText: message>",
-        "/title <player: target> times <fadeIn: int> <stay: int> <fadeOut: int>"
-      ],
-      "args": {
-        "player": "target (player name or selector)",
-        "titleLocation": "title | subtitle | actionbar",
-        "titleText": "plain text message",
-        "fadeIn": "int ticks, default 10",
-        "stay": "int ticks, default 70",
-        "fadeOut": "int ticks, default 20"
-      },
-      "examples": [
-        "/title @a title Welcome!",
-        "/title @a actionbar §eAntiLag: cleared items"
-      ],
-      "projectNotes": [
-        "Use native actionbar: /title @a actionbar <text> (preferred for simple text).",
-        "Avoid special parser-sensitive chars if unsure; keep messages simple."
-      ],
+      "syntax": ["/title <player: target> clear", "/title <player: target> reset", "/title <player: target> <titleLocation: TitleSet> <titleText: message>", "/title <player: target> times <fadeIn: int> <stay: int> <fadeOut: int>"],
+      "args": { "titleLocation": "title | subtitle | actionbar", "fadeIn/stay/fadeOut": "ticks, defaults 10/70/20" },
+      "examples": ["/title @a title Welcome!", "/title @a actionbar §eAntiLag: cleared items"],
+      "projectNotes": ["Preferred for simple actionbar text. Avoid parser-sensitive chars in automation."],
       "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/title?view=minecraft-bedrock-stable"
     },
     {
       "name": "titleraw",
-      "permission": "Game Directors",
-      "requiresCheats": true,
-      "description": "Controls screen titles using JSON rawtext messages.",
-      "syntax": [
-        "/titleraw <player: target> clear",
-        "/titleraw <player: target> reset",
-        "/titleraw <player: target> <titleLocation: TitleRawSet> <raw json titleText: json>",
-        "/titleraw <player: target> times <fadeIn: int> <stay: int> <fadeOut: int>"
-      ],
-      "args": {
-        "player": "target",
-        "titleLocation": "title | subtitle | actionbar",
-        "raw json titleText": "JSON rawtext string",
-        "fadeIn": "int ticks, default 0",
-        "stay": "int ticks, default 0",
-        "fadeOut": "int ticks, default 0"
-      },
-      "examples": [
-        "/titleraw @a actionbar {\"rawtext\":[{\"text\":\"§eAntiLag: cleared items\"}]}",
-        "/titleraw @a title {\"rawtext\":[{\"text\":\"Hello\"}]}"
-      ],
-      "projectNotes": [
-        "Use when you need rawtext/translate/score components.",
-        "For plain text, /title actionbar is simpler."
-      ],
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Controls screen titles using JSON rawtext.",
+      "syntax": ["/titleraw <player: target> clear", "/titleraw <player: target> reset", "/titleraw <player: target> <titleLocation: TitleRawSet> <raw json titleText: json>", "/titleraw <player: target> times <fadeIn: int> <stay: int> <fadeOut: int>"],
+      "args": { "titleLocation": "title | subtitle | actionbar", "raw json titleText": "JSON rawtext" },
+      "examples": ["/titleraw @a actionbar {\"rawtext\":[{\"text\":\"§eAntiLag: cleared items\"}]}"],
+      "projectNotes": ["Use when you need rawtext/translate/score; for plain text prefer /title."],
       "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/titleraw?view=minecraft-bedrock-stable"
     },
     {
       "name": "say",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Broadcasts a plain message to all players in chat.",
-      "syntax": [
-        "/say <message: message>"
-      ],
-      "examples": [
-        "/say Server restarting in 5 min"
-      ],
-      "projectNotes": [
-        "Avoid brackets like [AntiLag] in command automation messages; Bedrock parser can throw syntax error in some contexts. Prefer plain text or actionbar title."
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable"
+      "syntax": ["/say <message: message>"],
+      "examples": ["/say Server restarting in 5 min"],
+      "projectNotes": ["Avoid brackets like [AntiLag] in command automation; can cause syntax error. Prefer plain text or actionbar."],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/say?view=minecraft-bedrock-stable"
     },
     {
       "name": "tellraw",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Sends JSON rawtext message to players.",
-      "syntax": [
-        "/tellraw <player: target> <raw json message: json>"
-      ],
-      "examples": [
-        "/tellraw @a {\"rawtext\":[{\"text\":\"Hello World\"}]}"
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/documents/commandspopularcommands?view=minecraft-bedrock-stable"
+      "syntax": ["/tellraw <player: target> <raw json message: json>"],
+      "examples": ["/tellraw @a {\"rawtext\":[{\"text\":\"Hello World\"}]}"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/tellraw?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "tell",
+      "aliases": ["msg", "w"],
+      "permission": "Any", "requiresCheats": false,
+      "description": "Sends a private message to one or more players.",
+      "syntax": ["/tell <target: target> <message: message>"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/tell?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "give",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Gives an item to a player.",
+      "syntax": ["/give <player: target> <itemName: Item> [amount: int] [data: int] [components: json]"],
+      "examples": ["/give @p diamond 1"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/give?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "clear",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Clears items from player inventory.",
+      "syntax": ["/clear [player: target] [itemName: Item] [data: int] [maxCount: int]"],
+      "examples": ["/clear @a dirt 0 10"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/clear?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "tp",
+      "aliases": ["teleport"],
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Teleports entities.",
+      "syntax": ["/tp <victim: target> <destination: x y z> [checkForBlocks: Boolean]", "/tp <victim: target> <destination: target>", "/tp <destination: x y z>"],
+      "examples": ["/tp @p 0 100 0"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/tp?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "gamemode",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Sets a player's game mode.",
+      "syntax": ["/gamemode <gameMode: GameMode> [player: target]", "/gamemode <gameMode: int> [player: target]"],
+      "args": { "gameMode": "survival|creative|adventure|spectator or 0-6 depending on version" },
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/gamemode?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "gamerule",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Sets or queries a game rule value.",
+      "syntax": ["/gamerule", "/gamerule <rule: BoolGameRule> [value: Boolean]", "/gamerule <rule: IntGameRule> [value: int]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/gamerule?view=minecraft-bedrock-stable"
     },
     {
       "name": "time",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Changes or queries world game time.",
-      "syntax": [
-        "/time set <amount: int|TimeSpec>",
-        "/time add <amount: int>",
-        "/time query <time: TimeQuery>"
-      ],
-      "examples": [
-        "/time set day",
-        "/time set 0"
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable"
+      "syntax": ["/time add <amount: int>", "/time set <amount: int>", "/time set <time: TimeSpec>", "/time query <time: TimeQuery>"],
+      "examples": ["/time set day", "/time set 0"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/time?view=minecraft-bedrock-stable"
     },
     {
       "name": "weather",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Sets the weather.",
-      "syntax": [
-        "/weather <clear|rain|thunder> [duration: int]"
-      ],
-      "examples": [
-        "/weather clear"
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable"
+      "syntax": ["/weather <clear|rain|thunder> [duration: int]", "/weather query"],
+      "examples": ["/weather clear"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/weather?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "effect",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Adds or removes status effects.",
+      "syntax": ["/effect <player: target> <effect: Effect> [seconds: int] [amplifier: int] [hideParticles: Boolean]", "/effect <player: target> clear"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/effect?view=minecraft-bedrock-stable"
     },
     {
       "name": "kill",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Kills entities.",
-      "syntax": [
-        "/kill [target: target]"
-      ],
-      "examples": [
-        "/kill @e[type=item]"
-      ],
-      "projectNotes": [
-        "Use carefully in automation; scope/conditions should guard destructive commands."
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable"
+      "syntax": ["/kill [target: target]"],
+      "examples": ["/kill @e[type=item]"],
+      "projectNotes": ["Destructive in automation; scope/conditions should guard it."],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/kill?view=minecraft-bedrock-stable"
     },
     {
       "name": "tag",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Manages entity tags.",
-      "syntax": [
-        "/tag <entity: target> add <name: string>",
-        "/tag <entity: target> remove <name: string>",
-        "/tag <entity: target> list"
-      ],
-      "projectNotes": [
-        "Tag is used heavily by this addon (admin, got_ui_*, etc.). Be careful with admin-granting tags in automation blacklist."
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable"
+      "syntax": ["/tag <entity: target> add <name: string>", "/tag <entity: target> remove <name: string>", "/tag <entity: target> list"],
+      "projectNotes": ["This addon uses tags heavily (admin, got_ui_*). Automation blacklists dangerous tag changes."],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/tag?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "scoreboard",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Tracks and displays scores for entities.",
+      "syntax": ["/scoreboard objectives add <objective: string> dummy [displayName: string]", "/scoreboard objectives remove <objective: string>", "/scoreboard objectives list", "/scoreboard players add <player: target> <objective: string> <count: int>", "/scoreboard players remove <player: target> <objective: string> <count: int>", "/scoreboard players set <player: target> <objective: string> <count: int>", "/scoreboard players get <player: target> <objective: string>", "/scoreboard players reset <player: target> [objective: string]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/scoreboard?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "execute",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Executes a command on behalf of entities with conditions/subcommands.",
+      "syntax": ["/execute <subcommand...> run <command>", "/execute as <target> ... run <command>", "/execute at <target> ... run <command>", "/execute if ... run <command>"],
+      "projectNotes": ["New execute syntax is chain-based. Old /execute ~ ~ ~ detect... is legacy; prefer modern syntax."],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/execute?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "summon",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Summons an entity.",
+      "syntax": ["/summon <entityType: EntityType> [spawnPos: x y z] [spawnEvent: string] [nameTag: string]", "/summon <entityType: EntityType> <nameTag: string> [spawnPos: x y z]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/summon?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "setblock",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Changes a block to another block.",
+      "syntax": ["/setblock <position: x y z> <tileName: Block> [blockStates: block states] [destroy|keep|replace]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/setblock?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "fill",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Fills a region with a block.",
+      "syntax": ["/fill <from: x y z> <to: x y z> <tileName: Block> [blockStates: block states] [destroy|hollow|keep|outline|replace]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/fill?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "playsound",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Plays a sound for players.",
+      "syntax": ["/playsound <sound: string> [player: target] [position: x y z] [volume: float] [pitch: float] [minimumVolume: float]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/playsound?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "xp",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Adds or removes player experience.",
+      "syntax": ["/xp <amount: int> [player: target]", "/xp <amount: int>L [player: target]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/xp?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "structure",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Saves or loads a structure.",
+      "syntax": ["/structure save <name: string> <from: x y z> <to: x y z> [includeEntities: Boolean] [includeBlocks: Boolean] [saveMode: StructureSaveMode]", "/structure load <name: string> <to: x y z> [rotation] [mirror] [animationMode] [animationSeconds] [includeEntities] [includeBlocks] [waterlogged] [integrity] [seed]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/structure?view=minecraft-bedrock-stable"
     },
     {
       "name": "scriptevent",
-      "permission": "Game Directors",
-      "requiresCheats": true,
+      "permission": "Game Directors", "requiresCheats": true,
       "description": "Triggers a script event message for Script API listeners.",
-      "syntax": [
-        "/scriptevent <messageId: string> <message: string>"
-      ],
-      "projectNotes": [
-        "Blacklisted by default in Command Automation config for safety."
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable"
+      "syntax": ["/scriptevent <messageId: string> <message: string>"],
+      "projectNotes": ["Blacklisted by default in Command Automation config for safety."],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/scriptevent?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "ride",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Makes entities ride other entities, stops riding, summons rides, or summons riders.",
+      "syntax": ["/ride <riders: target> start_riding <ride: target> [teleportRules: TeleportRules] [howToFill: FillType]", "/ride <riders: target> stop_riding", "/ride <rides: target> evict_riders", "/ride <rides: target> summon_rider <entityType: EntityType> [spawnEvent: string] [nameTag: string]", "/ride <riders: target> summon_ride <entityType: EntityType> [rideRules: RideRules] [spawnEvent: string] [nameTag: string]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/ride?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "camera",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Issues camera instructions.",
+      "syntax": ["/camera <players: target> set <preset: string> [ease ...] [pos ...] [rot ...] [facing ...]", "/camera <players: target> fade ...", "/camera <players: target> clear"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/camera?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "inputpermission",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Sets whether a player's input can affect their character.",
+      "syntax": ["/inputpermission query <targets: target> <permission: permission> [state: state]", "/inputpermission set <targets: target> <permission: permission> <state: state>"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/inputpermission?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "hud",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Changes visibility of HUD elements.",
+      "syntax": ["/hud <target: target> <visible: HudVisibility> [hud_element: HudElement]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/hud?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "clone",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Clones blocks from one region to another.",
+      "syntax": ["/clone <begin: x y z> <end: x y z> <destination: x y z> [maskMode] [cloneMode]"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/clone?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "damage",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Apply damage to entities.",
+      "syntax": ["/damage <target: target> <amount: int> <cause: DamageCause> ..."],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/damage?view=minecraft-bedrock-stable"
+    },
+    {
+      "name": "loot",
+      "permission": "Game Directors", "requiresCheats": true,
+      "description": "Drops loot into world or inventory.",
+      "syntax": ["/loot spawn <position: x y z> loot <loot_table: string>", "/loot give <players: target> loot <loot_table: string>"],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/loot?view=minecraft-bedrock-stable"
     }
   ]
 }

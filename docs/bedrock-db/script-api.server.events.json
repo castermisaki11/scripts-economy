@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "fetchedAt": "2026-12-03",
+    "module": "@minecraft/server",
+    "projectVersion": "2.9.0",
+    "sources": [
+      "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/worldafterevents?view=minecraft-bedrock-stable",
+      "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/worldbeforeevents?view=minecraft-bedrock-stable",
+      "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/systemafterevents?view=minecraft-bedrock-stable"
+    ],
+    "note": "Events marked experimental may not be available in stable 2.9.0. Verify before use."
+  },
+  "worldAfterEvents": {
+    "description": "Events fired after an action occurs. Callbacks run in read-write mode.",
+    "stable": [
+      "blockContainerClosed", "blockContainerOpened", "blockExplode", "buttonPush",
+      "dataDrivenEntityTrigger", "effectAdd",
+      "entityContainerClosed", "entityContainerOpened", "entityDie", "entityHeal", "entityHealthChanged",
+      "entityHitBlock", "entityHitEntity", "entityHurt", "entityItemDrop", "entityItemPickup",
+      "entityLoad", "entityRemove", "entitySpawn",
+      "entityStartSneaking", "entityStopSneaking", "entityTamed", "entityUpgrade",
+      "explosion", "gameRuleChange",
+      "itemCompleteUse", "itemReleaseUse", "itemStartUse", "itemStartUseOn", "itemStopUse", "itemStopUseOn", "itemUse",
+      "leverAction", "pistonActivate",
+      "playerBreakBlock", "playerButtonInput", "playerCancelBreakingBlock",
+      "playerDimensionChange", "playerEmote", "playerGameModeChange",
+      "playerHotbarSelectedSlotChange", "playerInputModeChange", "playerInputPermissionCategoryChange",
+      "playerInteractWithBlock", "playerInteractWithEntity", "playerInventoryItemChange",
+      "playerJoin", "playerLeave", "playerPlaceBlock", "playerSpawn",
+      "playerStartBreakingBlock", "playerSwingStart",
+      "pressurePlatePop", "pressurePlatePush",
+      "projectileHitBlock", "projectileHitEntity",
+      "soundCompleted", "targetBlockHit", "tripWireTrip",
+      "weatherChange",
+      "worldClockOnPaused", "worldClockOnResumed", "worldClockOnTimeMarker", "worldClockOnTimeModified",
+      "worldLoad"
+    ],
+    "experimental": [
+      "chatSend", "chunkLoad", "chunkUnload", "messageReceive", "packSettingChange",
+      "playerCraftRecipe", "playerCursorItemGrab", "playerCursorItemRelease", "playerUseNameTag",
+      "portalActivate", "virtualContainerClose", "virtualContainerItemChange"
+    ],
+    "commonUsage": {
+      "worldLoad": "world.afterEvents.worldLoad.subscribe((ev) => { ... }) — world initialized/loaded",
+      "playerJoin": "playerJoin.subscribe(({ playerName }) => ...) — name only at join; player entity may not be fully ready",
+      "playerSpawn": "playerSpawn.subscribe(({ player, initialSpawn }) => ...) — player spawned/respawned",
+      "playerLeave": "playerLeave.subscribe(({ playerId, playerName }) => ...) — after leave; no player entity",
+      "entityHurt": "entityHurt.subscribe(({ hurtEntity, damageSource, damage }) => ...)",
+      "entityDie": "entityDie.subscribe(({ deadEntity, damageSource }) => ...)",
+      "playerBreakBlock": "playerBreakBlock.subscribe(({ player, block, brokenBlockPermutation, itemStackBeforeBreak, itemStackAfterBreak }) => ...)",
+      "itemUse": "itemUse.subscribe(({ source, itemStack }) => ...)"
+    }
+  },
+  "worldBeforeEvents": {
+    "description": "Events fired before an action. Most are cancellable; read-only execution mode (no gameplay-modifying APIs).",
+    "stable": [
+      "effectAdd", "entityHeal", "entityHurt", "entityItemPickup", "entityRemove", "entityTamed",
+      "explosion", "itemUse",
+      "playerBreakBlock", "playerGameModeChange", "playerInteractWithBlock", "playerInteractWithEntity",
+      "playerLeave", "weatherChange", "worldClockOnRestart"
+    ],
+    "experimental": [
+      "chatSend", "playerPlaceBlock"
+    ],
+    "notes": [
+      "Cannot modify gameplay state in before events; use system.run(() => ...) to defer writes when appropriate.",
+      "Some events have cancel: boolean."
+    ]
+  },
+  "systemAfterEvents": {
+    "description": "System-level after events.",
+    "common": ["scriptEventReceive", "startup", "watchdogTerminate"],
+    "notes": ["system.afterEvents.scriptEventReceive fires for /scriptevent and system.sendScriptEvent."]
+  }
+}

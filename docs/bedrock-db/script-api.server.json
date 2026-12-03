@@ -5,86 +5,43 @@
     "projectVersion": "2.9.0",
     "docsManifestVersionShown": "2.11.0",
     "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable",
-    "note": "Curated subset for this repo. For full API, use Microsoft Learn or npm type definitions."
+    "note": "Index file. See detailed files for full curated coverage."
   },
   "manifest": {
     "module_name": "@minecraft/server",
-    "version_examples": ["2.11.0", "2.10.0", "2.9.0", "2.8.0", "2.0.0", "1.19.0"],
+    "project_dependency": "2.9.0",
     "peerDependencies": ["@minecraft/common", "@minecraft/vanilla-data"]
   },
+  "files": {
+    "classes": "script-api.server.classes.json",
+    "events": "script-api.server.events.json",
+    "components": "script-api.server.components.json",
+    "enums": "script-api.server.enums.json"
+  },
   "coreObjects": {
-    "world": {
-      "type": "World",
-      "description": "Wraps world state: dimensions and environment.",
-      "commonMembers": [
-        "world.getPlayers()",
-        "world.getAllPlayers()",
-        "world.getDimension(id)",
-        "world.getDynamicProperty(key)",
-        "world.setDynamicProperty(key, value)",
-        "world.afterEvents",
-        "world.beforeEvents",
-        "world.scoreboard",
-        "world.sendMessage(message)",
-        "world.getTimeOfDay()"
-      ]
-    },
-    "system": {
-      "type": "System",
-      "description": "System-level events and functions.",
-      "properties": [
-        { "name": "afterEvents", "type": "SystemAfterEvents", "readonly": true },
-        { "name": "beforeEvents", "type": "SystemBeforeEvents", "readonly": true },
-        { "name": "currentTick", "type": "number", "readonly": true },
-        { "name": "isEditorWorld", "type": "boolean", "readonly": true },
-        { "name": "serverSystemInfo", "type": "SystemInfo", "readonly": true }
-      ],
-      "methods": [
-        { "name": "run", "signature": "run(callback: () => void): number", "note": "Runs next tick/future available time; returns runId for clearRun." },
-        { "name": "runInterval", "signature": "runInterval(callback: () => void, tickInterval?: number): number", "note": "Runs every N ticks; returns runId." },
-        { "name": "runTimeout", "signature": "runTimeout(callback: () => void, tickDelay?: number): number", "note": "Runs once after tickDelay; returns runId." },
-        { "name": "runJob", "signature": "runJob(generator: Generator<void, void, void>): number", "note": "Queues generator; yields across ticks." },
-        { "name": "clearRun", "signature": "clearRun(runId: number): void", "note": "Cancels run/runInterval/runTimeout." },
-        { "name": "clearJob", "signature": "clearJob(jobId: number): void", "note": "Cancels runJob." },
-        { "name": "waitTicks", "signature": "waitTicks(ticks: number): Promise<void>", "note": "Promise resolves after N ticks (min 1)." },
-        { "name": "sendScriptEvent", "signature": "sendScriptEvent(id: string, message: string): void", "note": "Fires script event; id/message custom." }
-      ],
-      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/system?view=minecraft-bedrock-stable"
-    }
+    "world": { "type": "World", "detail": "script-api.server.classes.json#World" },
+    "system": { "type": "System", "detail": "script-api.server.classes.json#System" }
   },
   "commonClasses": [
     "World", "System", "Dimension", "Player", "Entity", "ItemStack", "Container", "ContainerSlot",
     "Scoreboard", "ScoreboardObjective", "ScoreboardIdentity",
     "Block", "BlockPermutation", "BlockType",
-    "Effect", "EffectType",
-    "MolangVariableMap"
+    "Effect", "EffectType", "MolangVariableMap"
   ],
   "commonEnums": [
     "GameMode", "Difficulty", "Direction", "EquipmentSlot", "EntityComponentTypes",
-    "ItemComponentTypes", "BlockComponentTypes", "ObjectiveSortOrder", "WeatherType",
-    "CustomCommandStatus", "CustomCommandParamType", "InputPermissionCategory"
+    "ItemComponentTypes", "BlockComponentTypes", "ObjectiveSortOrder", "DisplaySlotId",
+    "WeatherType", "TimeOfDay", "InputPermissionCategory"
   ],
   "constants": {
     "TicksPerSecond": 20,
-    "TicksPerDay": 24000,
-    "MoonPhaseCount": 8
+    "TicksPerDay": 24000
   },
   "projectPatterns": [
-    {
-      "name": "Early execution / world load",
-      "note": "Use system.run, world.afterEvents.worldLoad/worldInitialize patterns as appropriate for API version; this repo uses onWorldLoad helper."
-    },
-    {
-      "name": "Dynamic properties",
-      "note": "Use world.getDynamicProperty/setDynamicProperty for persistence. Watch size limits (~32767 chars per property)."
-    },
-    {
-      "name": "Player safety",
-      "note": "Always guard with if (!player?.isValid) return; before using player."
-    },
-    {
-      "name": "No setTimeout",
-      "note": "Use system.runTimeout/system.runInterval/system.run; no JS timers in Bedrock Script API runtime."
-    }
+    { "name": "Early execution / world load", "note": "Use world.afterEvents.worldLoad or onWorldLoad helper." },
+    { "name": "Dynamic properties", "note": "world.getDynamicProperty/setDynamicProperty; watch ~32767 char limit per property." },
+    { "name": "Player safety", "note": "Always guard with if (!player?.isValid) return;" },
+    { "name": "No setTimeout", "note": "Use system.run/runTimeout/runInterval; no JS timers in Bedrock Script API runtime." },
+    { "name": "Before events", "note": "Before events are read-only for gameplay state; defer writes with system.run." }
   ]
 }
