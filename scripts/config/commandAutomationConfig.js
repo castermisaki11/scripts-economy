@@ -19,6 +19,8 @@ export const COMMAND_AUTOMATION_CONFIG = {
   MAX_COMMAND_LENGTH: 256,
   MAX_STEPS: 5,
   MAX_STEP_DELAY_TICKS: 200,
+  MAX_IMPORT_CHARS: 20000,
+  EXPORT_SCHEMA_VERSION: 1,
 
   // ช่วงเวลา interval ของงานรันซ้ำ
   MIN_INTERVAL_TICKS: 10,
@@ -46,6 +48,13 @@ export const COMMAND_AUTOMATION_CONFIG = {
     "entityCountGt",
     "itemCountGt",
   ],
+
+  // Scope / Targeting (Idea 2)
+  SCOPE_TYPES: ["global", "dimension", "radius", "playerTag"],
+  DIMENSION_IDS: ["minecraft:overworld", "minecraft:nether", "minecraft:the_end"],
+  MAX_RADIUS: 256,
+  DEFAULT_RADIUS: 32,
+  MAX_SCOPE_TARGETS: 20,
 
   // คำสั่งเสี่ยงที่บล็อกจากเมนูนี้ (ตรวจแบบ contains หลัง normalize lowercase)
   // Admin สามารถปรับรายการนี้ใน config ได้

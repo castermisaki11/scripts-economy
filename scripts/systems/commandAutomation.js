@@ -106,6 +106,10 @@ function getTemplateContext(actorName = "admin", extra = {}) {
     timeOfDay = 0;
   }
 
+  const scopeTargets = Array.isArray(extra.scopeTargets) ? extra.scopeTargets.filter(p => p?.isValid) : [];
+  const scopePrimary = extra.scopePrimaryPlayer?.isValid ? extra.scopePrimaryPlayer : (scopeTargets[0] ?? null);
+  const scopeDim = sanitizeTemplateValue(extra.scopeDimension ?? dimId, 48);
+
   return {
     player: sanitizeTemplateValue(target?.name ?? actor?.name ?? actorName, 32),
     actor: sanitizeTemplateValue(actor?.name ?? actorName, 32),
@@ -117,6 +121,9 @@ function getTemplateContext(actorName = "admin", extra = {}) {
     z: String(Math.floor(Number(loc?.z ?? 0))),
     dimension: sanitizeTemplateValue(dimId, 48),
     event: sanitizeTemplateValue(extra.eventName ?? "", 32),
+    targetPlayer: sanitizeTemplateValue(scopePrimary?.name ?? target?.name ?? actor?.name ?? actorName, 32),
+    targetCount: String(Number.isFinite(Number(extra.scopeTargetCount)) ? Math.floor(Number(extra.scopeTargetCount)) : scopeTargets.length),
+    scopeDimension: scopeDim,
   };
 }
 
@@ -244,6 +251,19 @@ function normalizeCondition(condition) {
   return { type, value };
 }
 
+function normalizeScope(scope) {
+  const src = scope && typeof scope === "object" ? scope : {};
+  const type = (CFG.SCOPE_TYPES ?? ["global"]).includes(src.type) ? src.type : "global";
+  const dimension = (CFG.DIMENSION_IDS ?? []).includes(src.dimension) ? src.dimension : "minecraft:overworld";
+  const x = Number.isFinite(Number(src.x)) ? Math.floor(Number(src.x)) : 0;
+  const y = Number.isFinite(Number(src.y)) ? Math.floor(Number(src.y)) : 0;
+  const z = Number.isFinite(Number(src.z)) ? Math.floor(Number(src.z)) : 0;
+  const radius = clamp(src.radius ?? CFG.DEFAULT_RADIUS ?? 32, 1, CFG.MAX_RADIUS ?? 256);
+  const tag = safeString(src.tag ?? "", 32);
+  const mode = src.mode === "allPlayers" ? "allPlayers" : "any";
+  return { type, dimension, x, y, z, radius, tag, mode };
+}
+
 function normalizeMode(mode) {
   return CFG.MODE_TYPES.includes(mode) ? mode : "forever";
 }
@@ -313,6 +333,7 @@ function normalizeJob(input, existing = null) {
   const primaryCommand = normalizeCommand(steps[0]?.command ?? fallbackCommand ?? "");
   const rawGroupId = input?.groupId !== undefined ? input.groupId : existing?.groupId;
   const groupId = typeof rawGroupId === "string" && rawGroupId ? rawGroupId : null;
+  const scope = normalizeScope(input?.scope ?? existing?.scope);
 
   const job = {
     id: existing?.id ?? makeId("cmd"),
@@ -320,6 +341,7 @@ function normalizeJob(input, existing = null) {
     command: primaryCommand,
     steps,
     groupId,
+    scope,
     intervalTicks: clamp(input?.intervalTicks ?? existing?.intervalTicks ?? CFG.DEFAULT_INTERVAL_TICKS, CFG.MIN_INTERVAL_TICKS, CFG.MAX_INTERVAL_TICKS),
     enabled: Boolean(input?.enabled ?? existing?.enabled ?? false),
     mode,
@@ -544,6 +566,64 @@ export function evaluateCondition(condition) {
   }
 }
 
+function getDimensionSafe(id) {
+  try { return world.getDimension(id); } catch { return null; }
+}
+
+export function evaluateScope(scope, context = {}) {
+  const s = normalizeScope(scope);
+  if (s.type === "global") {
+    return { ok: true, scope: s, targets: [], targetCount: [...world.getPlayers()].length, dimensionId: "minecraft:overworld" };
+  }
+
+  if (s.type === "dimension") {
+    const dim = getDimensionSafe(s.dimension);
+    if (!dim) return { ok: false, reason: "invalidDimension", scope: s, targets: [], targetCount: 0, dimensionId: s.dimension };
+    const players = [...world.getPlayers()].filter(p => p?.isValid && p.dimension?.id === s.dimension);
+    return { ok: true, scope: s, targets: players.slice(0, CFG.MAX_SCOPE_TARGETS ?? 20), targetCount: players.length, dimensionId: s.dimension };
+  }
+
+  if (s.type === "radius") {
+    const dim = getDimensionSafe(s.dimension);
+    if (!dim) return { ok: false, reason: "invalidDimension", scope: s, targets: [], targetCount: 0, dimensionId: s.dimension };
+    const center = { x: s.x, y: s.y, z: s.z };
+    let players = [];
+    try {
+      players = [...dim.getPlayers({ location: center, maxDistance: s.radius })];
+    } catch {
+      // Fallback: manual distance filter
+      players = [...world.getPlayers()].filter(p => {
+        if (!p?.isValid || p.dimension?.id !== s.dimension) return false;
+        const loc = p.location;
+        if (!loc) return false;
+        const dx = loc.x - center.x;
+        const dy = loc.y - center.y;
+        const dz = loc.z - center.z;
+        return (dx*dx + dy*dy + dz*dz) <= s.radius * s.radius;
+      });
+    }
+    const valid = players.filter(p => p?.isValid);
+    return { ok: valid.length > 0, reason: valid.length > 0 ? null : "noTarget", scope: s, targets: valid.slice(0, CFG.MAX_SCOPE_TARGETS ?? 20), targetCount: valid.length, dimensionId: s.dimension };
+  }
+
+  if (s.type === "playerTag") {
+    const tag = safeString(s.tag, 32);
+    if (!tag) return { ok: false, reason: "missingTag", scope: s, targets: [], targetCount: 0, dimensionId: s.dimension };
+    let players = [];
+    try {
+      players = [...world.getPlayers({ tags: [tag] })];
+    } catch {
+      players = [...world.getPlayers()].filter(p => {
+        try { return p?.isValid && p.hasTag(tag); } catch { return false; }
+      });
+    }
+    const valid = players.filter(p => p?.isValid);
+    return { ok: valid.length > 0, reason: valid.length > 0 ? null : "noTarget", scope: s, targets: valid.slice(0, CFG.MAX_SCOPE_TARGETS ?? 20), targetCount: valid.length, dimensionId: valid[0]?.dimension?.id ?? s.dimension };
+  }
+
+  return { ok: true, scope: s, targets: [], targetCount: 0, dimensionId: "minecraft:overworld" };
+}
+
 function getCommandDimension(playerName) {
   if (playerName) {
     const owner = [...world.getPlayers()].find(p => p.name === playerName);
@@ -566,7 +646,7 @@ function runCommandString(command, actorName = "admin", context = {}) {
   if (blocked.blocked) return { ok: false, reason: "blacklisted", detail: blocked.reason, template, command: cmd };
 
   try {
-    const dim = getCommandDimension(actorName);
+    const dim = getDimensionSafe(context.preferredDimensionId) ?? getCommandDimension(actorName);
     if (!dim) throw new Error("no dimension");
     dim.runCommand(cmd);
     return { ok: true, command: cmd, template };
@@ -644,9 +724,19 @@ export function dryRunCommandJob(jobId, actorName = "admin", context = {}) {
   if (!job) return { ok: false, reason: "notFound" };
 
   const normalizedJob = normalizeJob(job, job);
+  const scopeResult = evaluateScope(normalizedJob.scope, context);
+  const execContext = {
+    ...context,
+    preferredDimensionId: scopeResult.dimensionId,
+    scopeTargets: scopeResult.targets,
+    scopeTargetCount: scopeResult.targetCount,
+    scopePrimaryPlayer: scopeResult.targets?.[0] ?? context.player ?? null,
+    scopeDimension: scopeResult.dimensionId,
+  };
+
   const steps = normalizedJob.steps.map((step, idx) => {
     const template = normalizeCommand(step.command);
-    const resolved = resolveCommandTemplate(template, actorName, context);
+    const resolved = resolveCommandTemplate(template, actorName, execContext);
     const templateBlocked = isCommandBlacklisted(template);
     const resolvedBlocked = isCommandBlacklisted(resolved);
     const stepCond = evaluateCondition(step.condition);
@@ -665,7 +755,7 @@ export function dryRunCommandJob(jobId, actorName = "admin", context = {}) {
   });
 
   const template = steps[0]?.template ?? normalizeCommand(normalizedJob.command);
-  const resolved = steps[0]?.resolved ?? resolveCommandTemplate(template, actorName, context);
+  const resolved = steps[0]?.resolved ?? resolveCommandTemplate(template, actorName, execContext);
   const cond = evaluateCondition(normalizedJob.condition);
 
   let triggerReady = true;
@@ -678,7 +768,7 @@ export function dryRunCommandJob(jobId, actorName = "admin", context = {}) {
 
   const allStepsOk = steps.every(s => s.ok);
   return {
-    ok: allStepsOk,
+    ok: allStepsOk && scopeResult.ok,
     jobId: normalizedJob.id,
     name: normalizedJob.name,
     template,
@@ -687,6 +777,10 @@ export function dryRunCommandJob(jobId, actorName = "admin", context = {}) {
     blacklistDetail: steps.find(s => s.blacklistDetail)?.blacklistDetail ?? null,
     conditionOk: cond.ok,
     condition: normalizeCondition(normalizedJob.condition),
+    scope: normalizeScope(normalizedJob.scope),
+    scopeOk: scopeResult.ok,
+    scopeReason: scopeResult.reason ?? null,
+    scopeTargetCount: scopeResult.targetCount ?? 0,
     trigger: normalizeTrigger(normalizedJob.trigger),
     triggerReady,
     triggerReason,
@@ -902,6 +996,17 @@ function executeJob(job, context = {}) {
   const cond = evaluateCondition(job.condition);
   if (!cond.ok) return { ran: false, reason: "conditionNotMet" };
 
+  const scopeResult = evaluateScope(job.scope, context);
+  if (!scopeResult.ok) return { ran: false, reason: scopeResult.reason ?? "scopeNotMet" };
+  const execContext = {
+    ...context,
+    preferredDimensionId: scopeResult.dimensionId,
+    scopeTargets: scopeResult.targets,
+    scopeTargetCount: scopeResult.targetCount,
+    scopePrimaryPlayer: scopeResult.targets?.[0] ?? context.player ?? null,
+    scopeDimension: scopeResult.dimensionId,
+  };
+
   if (job.mode === "duration" && typeof job.endsAtMs === "number" && nowMs() >= job.endsAtMs) {
     finishJob(job, "durationReached");
     return { ran: false, reason: "durationReached" };
@@ -925,15 +1030,15 @@ function executeJob(job, context = {}) {
       const stepCond = evaluateCondition(step?.condition);
       if (!stepCond.ok) {
         runningChains.delete(job.id);
-        finalizeJobRun(job, { ok: true, reason: "stepConditionNotMet", detail: "step 1/1 skipped", lastResolvedCommand: job.lastResolvedCommand, lastTemplate: job.command }, context);
+        finalizeJobRun(job, { ok: true, reason: "stepConditionNotMet", detail: "step 1/1 skipped", lastResolvedCommand: job.lastResolvedCommand, lastTemplate: job.command }, execContext);
         return { ran: true, ok: true, reason: "stepConditionNotMet" };
       }
-      const result = runCommandString(step?.command ?? job.command, job.createdBy ?? "admin", context);
+      const result = runCommandString(step?.command ?? job.command, job.createdBy ?? "admin", execContext);
       addLog({
         type: "jobStep",
         source: "job",
         trigger: job.trigger?.type ?? "interval",
-        event: context.eventName ?? null,
+        event: execContext.eventName ?? null,
         actor: job.createdBy ?? "admin",
         jobId: job.id,
         jobName: job.name,
@@ -944,17 +1049,17 @@ function executeJob(job, context = {}) {
         detail: result.detail ?? result.error ?? null,
       });
       runningChains.delete(job.id);
-      finalizeJobRun(job, { ok: result.ok, reason: result.reason ?? null, detail: result.detail ?? result.error ?? null, lastResolvedCommand: result.command ?? job.command, lastTemplate: result.template ?? job.command }, context);
+      finalizeJobRun(job, { ok: result.ok, reason: result.reason ?? null, detail: result.detail ?? result.error ?? null, lastResolvedCommand: result.command ?? job.command, lastTemplate: result.template ?? job.command }, execContext);
       return { ran: true, ok: result.ok, result };
     } catch (e) {
       runningChains.delete(job.id);
-      finalizeJobRun(job, { ok: false, reason: "failed", detail: String(e?.message ?? e), lastResolvedCommand: job.lastResolvedCommand, lastTemplate: job.command }, context);
+      finalizeJobRun(job, { ok: false, reason: "failed", detail: String(e?.message ?? e), lastResolvedCommand: job.lastResolvedCommand, lastTemplate: job.command }, execContext);
       return { ran: true, ok: false, reason: "failed" };
     }
   }
 
   // Multi-step or delayed: async chain
-  runStepChain(job.id, context);
+  runStepChain(job.id, execContext);
   return { ran: true, ok: true, pending: true };
 }
 
@@ -1272,6 +1377,251 @@ export function formatJobStatusLine(job) {
   }
   if (job.condition?.type && job.condition.type !== "none") parts.push(status.conditionOk ? "cond:OK" : "cond:WAIT");
   return parts.join(" | ");
+}
+
+function stripRuntimeState(job) {
+  const j = normalizeJob(job, job);
+  return {
+    name: j.name,
+    command: j.command,
+    steps: j.steps.map(s => ({ command: s.command, delayTicks: s.delayTicks, condition: normalizeCondition(s.condition), stopOnFail: s.stopOnFail !== false })),
+    groupId: j.groupId ?? null,
+    scope: normalizeScope(j.scope),
+    intervalTicks: j.intervalTicks,
+    enabled: Boolean(j.enabled),
+    mode: j.mode,
+    countLimit: j.countLimit,
+    durationSeconds: j.durationSeconds,
+    condition: normalizeCondition(j.condition),
+    trigger: normalizeTrigger(j.trigger),
+  };
+}
+
+function stripGroup(group) {
+  const g = normalizeGroup(group, group);
+  return { name: g.name, enabled: Boolean(g.enabled) };
+}
+
+function stripPreset(preset) {
+  const p = normalizePreset(preset, preset);
+  return {
+    name: p.name,
+    confirmRequired: p.confirmRequired !== false,
+    commands: Array.isArray(p.commands) ? p.commands.map(c => ({ command: normalizeCommand(c.command) })).filter(c => c.command) : [],
+  };
+}
+
+export function exportCommandAutomation(options = {}) {
+  loadData();
+  const includeGroups = options.includeGroups !== false;
+  const includeJobs = options.includeJobs !== false;
+  const includePresets = options.includePresets !== false;
+  const payload = {
+    schemaVersion: CFG.EXPORT_SCHEMA_VERSION ?? 1,
+    type: "commandAutomation",
+    exportedAt: nowMs(),
+    groups: includeGroups ? getGroups().map(stripGroup) : [],
+    jobs: includeJobs ? getJobs().map(stripRuntimeState) : [],
+    presets: includePresets ? getPresets().map(stripPreset) : [],
+  };
+  return payload;
+}
+
+function validateImportCollection(arr, max, label) {
+  if (!Array.isArray(arr)) return `${label}Invalid`;
+  if (arr.length > max) return `${label}TooMany`;
+  return null;
+}
+
+export function importCommandAutomation(payload, options = {}) {
+  loadData();
+  const mode = options.mode === "replace" ? "replace" : "merge";
+  const actor = safeString(options.actor ?? "admin", 32) || "admin";
+
+  if (!payload || typeof payload !== "object") return { ok: false, reason: "invalidPayload" };
+  if (payload.type !== "commandAutomation") return { ok: false, reason: "invalidType" };
+  if (Number(payload.schemaVersion) !== Number(CFG.EXPORT_SCHEMA_VERSION ?? 1)) return { ok: false, reason: "unsupportedSchema" };
+
+  const inGroups = Array.isArray(payload.groups) ? payload.groups : [];
+  const inJobs = Array.isArray(payload.jobs) ? payload.jobs : [];
+  const inPresets = Array.isArray(payload.presets) ? payload.presets : [];
+
+  if (inGroups.length > (CFG.MAX_GROUPS ?? 10)) return { ok: false, reason: "maxGroups" };
+  if (inJobs.length > (CFG.MAX_JOBS ?? 20)) return { ok: false, reason: "maxJobs" };
+  if (inPresets.length > (CFG.MAX_PRESETS ?? 20)) return { ok: false, reason: "maxPresets" };
+
+  // Normalize & validate
+  const groups = inGroups.map(g => normalizeGroup({ ...stripGroup(g), createdBy: actor }));
+  const presets = inPresets.map(p => normalizePreset({ ...stripPreset(p), createdBy: actor }));
+  const jobs = inJobs.map(j => normalizeJob({ ...stripRuntimeState(j), createdBy: actor, enabled: false, runCount: 0, endsAtMs: null }));
+
+  for (const g of groups) { if (!g.name) return { ok: false, reason: "emptyName" }; }
+  for (const p of presets) {
+    const err = validatePreset(p);
+    if (err) return { ok: false, reason: err };
+  }
+  for (const j of jobs) {
+    const err = validateJob(j);
+    if (err) {
+      const blockedStep = (j.steps ?? []).map(s => isCommandBlacklisted(s.command)).find(b => b.blocked);
+      return { ok: false, reason: err, detail: blockedStep?.reason ?? null };
+    }
+  }
+
+  const remapped = { groups: {}, jobs: {}, presets: {} };
+
+  if (mode === "replace") {
+    stopAllCommandJobsRuntime();
+    data.groups = [];
+    data.jobs = [];
+    data.presets = [];
+  }
+
+  // Groups
+  const existingGroups = getGroups();
+  const groupNameToId = new Map(existingGroups.map(g => [g.name.toLowerCase(), g.id]));
+  for (const g of groups) {
+    if (existingGroups.length >= (CFG.MAX_GROUPS ?? 10)) break;
+    const existingId = groupNameToId.get(g.name.toLowerCase());
+    if (mode === "merge" && existingId) {
+      remapped.groups[g.id] = existingId;
+      continue;
+    }
+    const fresh = normalizeGroup({ ...g, id: makeId("grp"), createdBy: actor });
+    existingGroups.push(fresh);
+    groupNameToId.set(fresh.name.toLowerCase(), fresh.id);
+    remapped.groups[g.id] = fresh.id;
+  }
+
+  // Jobs - remap groupId
+  const existingJobs = getJobs();
+  for (const j of jobs) {
+    if (existingJobs.length >= (CFG.MAX_JOBS ?? 20)) break;
+    const mappedGroupId = j.groupId
+      ? (remapped.groups[j.groupId] ?? (getGroups().some(g => g.id === j.groupId) ? j.groupId : null))
+      : null;
+    // If groupId not remapped and not an existing group, keep null for safety
+    const fresh = normalizeJob({ ...j, id: makeId("cmd"), groupId: mappedGroupId, createdBy: actor, enabled: false, runCount: 0, endsAtMs: null }, null);
+    const err = validateJob(fresh);
+    if (err) continue;
+    existingJobs.push(fresh);
+    remapped.jobs[j.id] = fresh.id;
+  }
+
+  // Presets
+  const existingPresets = getPresets();
+  const presetNameToId = new Map(existingPresets.map(p => [p.name.toLowerCase(), p.id]));
+  for (const p of presets) {
+    if (existingPresets.length >= (CFG.MAX_PRESETS ?? 20)) break;
+    const existingId = presetNameToId.get(p.name.toLowerCase());
+    if (mode === "merge" && existingId) {
+      remapped.presets[p.id] = existingId;
+      continue;
+    }
+    const fresh = normalizePreset({ ...p, id: makeId("preset"), createdBy: actor });
+    const err = validatePreset(fresh);
+    if (err) continue;
+    existingPresets.push(fresh);
+    presetNameToId.set(fresh.name.toLowerCase(), fresh.id);
+    remapped.presets[p.id] = fresh.id;
+  }
+
+  persist();
+  return {
+    ok: true,
+    mode,
+    imported: {
+      groups: getGroups().length,
+      jobs: getJobs().length,
+      presets: getPresets().length,
+    },
+    remapped,
+  };
+}
+
+const BUILT_IN_TEMPLATES = [
+  {
+    id: "tpl_daily_reset",
+    nameKey: "cmdauto.tpl.dailyReset.name",
+    descKey: "cmdauto.tpl.dailyReset.desc",
+    payload: {
+      schemaVersion: 1, type: "commandAutomation",
+      groups: [{ name: "Daily Reset", enabled: false }],
+      jobs: [
+        { name: "Daylight Morning", command: "time set day", steps: [{ command: "time set day", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" } },
+        { name: "Clear Weather", command: "weather clear", steps: [{ command: "weather clear", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" } },
+      ],
+      presets: [],
+    },
+  },
+  {
+    id: "tpl_antilag",
+    nameKey: "cmdauto.tpl.antilag.name",
+    descKey: "cmdauto.tpl.antilag.desc",
+    payload: {
+      schemaVersion: 1, type: "commandAutomation",
+      groups: [{ name: "Anti-Lag", enabled: false }],
+      jobs: [
+        { name: "Kill Items", command: "kill @e[type=item]", steps: [{ command: "kill @e[type=item]", delayTicks: 0, condition: { type: "itemCountGt", value: 100 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "itemCountGt", value: 100 }, trigger: { type: "interval" } },
+      ],
+      presets: [{ name: "Anti-Lag Burst", confirmRequired: true, commands: [{ command: "kill @e[type=item]" }, { command: "say [AntiLag] cleared items" }] }],
+    },
+  },
+  {
+    id: "tpl_event_welcome",
+    nameKey: "cmdauto.tpl.eventWelcome.name",
+    descKey: "cmdauto.tpl.eventWelcome.desc",
+    payload: {
+      schemaVersion: 1, type: "commandAutomation",
+      groups: [{ name: "Welcome", enabled: false }],
+      jobs: [
+        { name: "Welcome Player", command: "say ยินดีต้อนรับ {player}!", steps: [{ command: "say ยินดีต้อนรับ {player}!", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 20, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "event", event: "playerJoin", cooldownSeconds: 5 } },
+      ],
+      presets: [],
+    },
+  },
+];
+
+export function getCommandAutomationTemplates() {
+  return BUILT_IN_TEMPLATES.map(t => ({ id: t.id, nameKey: t.nameKey, descKey: t.descKey }));
+}
+
+export function applyCommandTemplate(templateId, options = {}) {
+  loadData();
+  const tpl = BUILT_IN_TEMPLATES.find(t => t.id === templateId);
+  if (!tpl) return { ok: false, reason: "notFound" };
+  const actor = safeString(options.actor ?? "admin", 32) || "admin";
+
+  // Deep clone and remap placeholder groupId __g0__ to real id after group creation
+  const payload = JSON.parse(JSON.stringify(tpl.payload));
+  payload.schemaVersion = CFG.EXPORT_SCHEMA_VERSION ?? 1;
+  payload.type = "commandAutomation";
+
+  // Pre-create groups to get IDs for mapping
+  const groupIdMap = {};
+  const createdGroupIds = [];
+  for (let i = 0; i < (payload.groups ?? []).length; i++) {
+    const g = payload.groups[i];
+    const res = createCommandGroup({ name: g.name, enabled: Boolean(options.groupEnabled ?? g.enabled), createdBy: actor });
+    if (res.ok) {
+      groupIdMap[`__g${i}__`] = res.group.id;
+      createdGroupIds.push(res.group.id);
+    }
+  }
+
+  for (const j of (payload.jobs ?? [])) {
+    if (typeof j.groupId === "string" && groupIdMap[j.groupId]) j.groupId = groupIdMap[j.groupId];
+    else j.groupId = null;
+  }
+
+  const importRes = importCommandAutomation({ ...payload, groups: [] }, { mode: "merge", actor }); // groups already created
+  if (!importRes.ok) {
+    // rollback groups
+    for (const gid of createdGroupIds) removeCommandGroup(gid);
+    return importRes;
+  }
+
+  return { ok: true, templateId, groupIds: createdGroupIds, import: importRes };
 }
 
 const BOSS_TYPE_IDS = new Set([

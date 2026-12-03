@@ -35,6 +35,10 @@ import {
   updateCommandGroup,
   removeCommandGroup,
   setCommandGroupEnabled,
+  exportCommandAutomation,
+  importCommandAutomation,
+  getCommandAutomationTemplates,
+  applyCommandTemplate,
 } from "../../systems/commandAutomation";
 
 const CFG = COMMAND_AUTOMATION_CONFIG;
@@ -63,6 +67,13 @@ const EVENT_LABEL_KEYS = {
   playerLevelUp: "cmdauto.event.playerLevelUp",
   questComplete: "cmdauto.event.questComplete",
   bossKill: "cmdauto.event.bossKill",
+};
+
+const SCOPE_LABEL_KEYS = {
+  global: "cmdauto.scope.global",
+  dimension: "cmdauto.scope.dimension",
+  radius: "cmdauto.scope.radius",
+  playerTag: "cmdauto.scope.playerTag",
 };
 
 function conditionTypeFromIndex(index) {
@@ -101,6 +112,28 @@ function eventIndex(event) {
   return idx >= 0 ? idx : 0;
 }
 
+function scopeTypeFromIndex(index) {
+  const arr = CFG.SCOPE_TYPES ?? ["global"];
+  return arr[Math.max(0, Math.min(arr.length - 1, Math.floor(Number(index) || 0)))] ?? "global";
+}
+
+function scopeIndex(type) {
+  const arr = CFG.SCOPE_TYPES ?? ["global"];
+  const idx = arr.indexOf(type);
+  return idx >= 0 ? idx : 0;
+}
+
+function dimensionFromIndex(index) {
+  const arr = CFG.DIMENSION_IDS ?? ["minecraft:overworld"];
+  return arr[Math.max(0, Math.min(arr.length - 1, Math.floor(Number(index) || 0)))] ?? "minecraft:overworld";
+}
+
+function dimensionIndex(dim) {
+  const arr = CFG.DIMENSION_IDS ?? ["minecraft:overworld"];
+  const idx = arr.indexOf(dim);
+  return idx >= 0 ? idx : 0;
+}
+
 function clampNum(value, min, max, fallback) {
   const n = Math.floor(Number(value));
   if (!Number.isFinite(n)) return fallback;
@@ -120,6 +153,14 @@ function reasonToError(player, reason, detail) {
     emptyName: "cmdauto.error.emptyName",
     blacklisted: "cmdauto.error.blacklisted",
     boundary: "cmdauto.error.boundary",
+    invalidPayload: "cmdauto.error.invalidPayload",
+    invalidType: "cmdauto.error.invalidType",
+    unsupportedSchema: "cmdauto.error.unsupportedSchema",
+    importTooLarge: "cmdauto.error.importTooLarge",
+    missingTag: "cmdauto.error.missingTag",
+    scopeNotMet: "cmdauto.error.scopeNotMet",
+    noTarget: "cmdauto.error.noTarget",
+    invalidDimension: "cmdauto.error.invalidDimension",
     failed: "adminui.commandError",
   }[reason] ?? "cmdauto.error.generic";
   showError(player, t(key, { detail: detail ?? "" }));
@@ -134,6 +175,7 @@ export class CommandAutomationUI {
       { id: "groups", labelKey: "cmdauto.groupsButton", icon: "textures/items/name_tag" },
       { id: "jobs", labelKey: "cmdauto.jobsButton", icon: "textures/items/repeater" },
       { id: "presets", labelKey: "cmdauto.presetsButton", icon: "textures/items/book_normal" },
+      { id: "templates", labelKey: "cmdauto.templatesButton", icon: "textures/items/book_writable" },
       { id: "runOnce", labelKey: "cmdauto.runOnceButton", icon: "textures/items/paper" },
       { id: "logs", labelKey: "cmdauto.logsButton", icon: "textures/items/map_filled" },
       { id: "safety", labelKey: "cmdauto.safetyButton", icon: "textures/ui/lock_color" },
@@ -159,6 +201,10 @@ export class CommandAutomationUI {
         if (item.id === "presets") {
           NavigationManager.push(player, () => this.showMainMenu(player));
           return this.showPresetsMenu(player);
+        }
+        if (item.id === "templates") {
+          NavigationManager.push(player, () => this.showMainMenu(player));
+          return this.showTemplatesMenu(player);
         }
         if (item.id === "runOnce") {
           return this.showRunOnceUI(player);
@@ -255,12 +301,15 @@ export class CommandAutomationUI {
     const runtime = getCommandJobRuntimeStatus(job.id);
     const stepCount = Array.isArray(job.steps) ? job.steps.length : 1;
     const groupName = job.groupId ? (groups.find(g => g.id === job.groupId)?.name ?? job.groupId) : t("cmdauto.groupNone");
+    const scope = job.scope ?? { type: "global" };
+    const scopeLabel = t(SCOPE_LABEL_KEYS[scope.type] ?? "cmdauto.scope.global");
     const items = [
       { id: "toggle", labelKey: job.enabled ? "cmdauto.jobDisable" : "cmdauto.jobEnable", icon: job.enabled ? "textures/ui/cancel" : "textures/ui/realms_green_check" },
       { id: "runNow", labelKey: "cmdauto.jobRunNow", icon: "textures/items/paper" },
       { id: "dryRun", labelKey: "cmdauto.jobDryRun", icon: "textures/items/spyglass" },
       { id: "steps", labelKey: "cmdauto.jobStepsButton", labelVars: { count: stepCount }, icon: "textures/items/map_filled" },
       { id: "group", labelKey: "cmdauto.jobGroupButton", labelVars: { group: groupName }, icon: "textures/items/name_tag" },
+      { id: "scope", labelKey: "cmdauto.jobScopeButton", labelVars: { scope: scopeLabel }, icon: "textures/items/compass_item" },
       { id: "edit", labelKey: "cmdauto.jobEdit", icon: "textures/ui/icon_setting" },
       { id: "delete", labelKey: "cmdauto.jobDelete", icon: "textures/ui/trash" },
     ];
@@ -290,6 +339,8 @@ export class CommandAutomationUI {
       lastCmd: runtime?.lastResolvedCommand || "-",
       group: groupName,
       steps: stepCount,
+      scope: scopeLabel,
+      scopeDetail: scope.type === "radius" ? `${scope.dimension} ${scope.x},${scope.y},${scope.z} r=${scope.radius}` : (scope.type === "playerTag" ? scope.tag || "-" : (scope.type === "dimension" ? scope.dimension : "-")),
     };
 
     return createListMenu(player, {
@@ -321,6 +372,10 @@ export class CommandAutomationUI {
         if (item.id === "group") {
           NavigationManager.push(player, () => this.showJobDetail(player, job.id));
           return this.showJobGroupPicker(player, job.id);
+        }
+        if (item.id === "scope") {
+          NavigationManager.push(player, () => this.showJobDetail(player, job.id));
+          return this.showJobScopeEditor(player, job.id);
         }
         if (item.id === "edit") {
           NavigationManager.push(player, () => this.showJobDetail(player, job.id));
@@ -374,6 +429,58 @@ export class CommandAutomationUI {
         const res = updateCommandJob(job.id, { groupId, resetRuntime: false });
         if (!res.ok) reasonToError(player, res.reason, res.detail);
         else showSuccess(player, t("cmdauto.jobGroupSetMsg", { name: job.name }));
+        return NavigationManager.back(player);
+      },
+    });
+  }
+
+  showJobScopeEditor(player, jobId) {
+    if (!player?.isValid) return;
+    const { jobs } = getCommandAutomationState();
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+
+    const scope = job.scope ?? { type: "global" };
+    const dimIds = CFG.DIMENSION_IDS ?? ["minecraft:overworld", "minecraft:nether", "minecraft:the_end"];
+    const dimLabels = dimIds.map(id => id.replace("minecraft:", ""));
+
+    return createModalPrompt(player, {
+      titleKey: "cmdauto.scopeEditTitle",
+      fields: [
+        { type: "dropdown", labelKey: "cmdauto.scopeTypeLabel", optionKeys: (CFG.SCOPE_TYPES ?? ["global"]).map(tk => SCOPE_LABEL_KEYS[tk] ?? "cmdauto.scope.global"), defaultIndex: scopeIndex(scope.type) },
+        { type: "dropdown", labelKey: "cmdauto.scopeDimensionLabel", optionKeys: dimLabels, defaultIndex: dimensionIndex(scope.dimension) },
+        { type: "textField", labelKey: "cmdauto.scopeXLabel", placeholder: "0", defaultValue: String(scope.x ?? 0) },
+        { type: "textField", labelKey: "cmdauto.scopeYLabel", placeholder: "0", defaultValue: String(scope.y ?? 0) },
+        { type: "textField", labelKey: "cmdauto.scopeZLabel", placeholder: "0", defaultValue: String(scope.z ?? 0) },
+        { type: "slider", labelKey: "cmdauto.scopeRadiusLabel", min: 1, max: CFG.MAX_RADIUS ?? 256, step: 1, defaultValue: clampNum(scope.radius, 1, CFG.MAX_RADIUS ?? 256, CFG.DEFAULT_RADIUS ?? 32) },
+        { type: "textField", labelKey: "cmdauto.scopeTagLabel", placeholder: t("cmdauto.scopeTagPlaceholder"), defaultValue: String(scope.tag ?? "") },
+      ],
+      onCancel: () => NavigationManager.back(player),
+      onSubmit: ([typeIdx, dimIdx, x, y, z, radius, tag]) => {
+        const nextScope = {
+          type: scopeTypeFromIndex(typeIdx),
+          dimension: dimensionFromIndex(dimIdx),
+          x: Math.floor(Number(x) || 0),
+          y: Math.floor(Number(y) || 0),
+          z: Math.floor(Number(z) || 0),
+          radius: clampNum(radius, 1, CFG.MAX_RADIUS ?? 256, CFG.DEFAULT_RADIUS ?? 32),
+          tag: String(tag ?? "").trim().slice(0, 32),
+        };
+
+        if (nextScope.type === "playerTag" && !nextScope.tag) {
+          showError(player, t("cmdauto.error.missingTag"));
+          return this.showJobScopeEditor(player, jobId);
+        }
+
+        const res = updateCommandJob(jobId, { scope: nextScope, resetRuntime: false });
+        if (!res.ok) {
+          reasonToError(player, res.reason, res.detail);
+          return this.showJobScopeEditor(player, jobId);
+        }
+        showSuccess(player, t("cmdauto.scopeUpdatedMsg"));
         return NavigationManager.back(player);
       },
     });
@@ -561,16 +668,21 @@ export class CommandAutomationUI {
       `#${s.index} ${s.ok ? "OK" : "BLOCK"} d${s.delayTicks} ${s.stopOnFail ? "STOP" : "CONT"} ${s.conditionOk ? "COND" : "COND!"}\n  /${s.resolved}${s.blacklistDetail ? `\n  ! ${s.blacklistDetail}` : ""}`
     ) : [];
 
+    const scope = res.scope ?? { type: "global" };
+    const scopeLabel = t(SCOPE_LABEL_KEYS[scope.type] ?? "cmdauto.scope.global");
+    const scopeDetail = scope.type === "radius" ? `${scope.dimension} ${scope.x},${scope.y},${scope.z} r=${scope.radius}` : (scope.type === "playerTag" ? scope.tag || "-" : (scope.type === "dimension" ? scope.dimension : "-"));
+
     const body = [
       `${t("cmdauto.dryRunFieldTemplate")}: /${res.template}`,
       `${t("cmdauto.dryRunFieldResolved")}: /${res.resolved}`,
       `${t("cmdauto.dryRunFieldBlacklist")}: ${res.blacklisted ? t("cmdauto.logFail") : t("cmdauto.logOk")}${res.blacklistDetail ? ` (${res.blacklistDetail})` : ""}`,
       `${t("cmdauto.dryRunFieldCondition")}: ${res.conditionOk ? t("cmdauto.logOk") : t("cmdauto.logFail")} (${condLabel})`,
+      `${t("cmdauto.dryRunFieldScope")}: ${res.scopeOk ? t("cmdauto.logOk") : t("cmdauto.logFail")} (${scopeLabel}${scopeDetail && scopeDetail !== "-" ? ` ${scopeDetail}` : ""})${res.scopeReason ? ` [${res.scopeReason}]` : ""} targets=${res.scopeTargetCount ?? 0}`,
       `${t("cmdauto.dryRunFieldTrigger")}: ${triggerLabel} ${res.triggerReady ? "" : `(${res.triggerReason ?? ""})`}`,
       `${t("cmdauto.dryRunFieldEnabled")}: ${res.enabled ? t("ui.toggleOn") : t("ui.toggleOff")}`,
       "",
       ...(stepLines.length > 0 ? [t("cmdauto.dryRunStepsHeader"), ...stepLines, ""] : []),
-      res.ok && res.conditionOk ? t("cmdauto.dryRunReady") : t("cmdauto.dryRunBlocked"),
+      res.ok && res.conditionOk && res.scopeOk ? t("cmdauto.dryRunReady") : t("cmdauto.dryRunBlocked"),
     ].join("\n");
 
     return createListMenu(player, {
@@ -1054,6 +1166,154 @@ export class CommandAutomationUI {
           else showSuccess(player, t("cmdauto.presetCommandRemoved"));
           return NavigationManager.back(player);
         }
+      },
+    });
+  }
+
+  showTemplatesMenu(player) {
+    if (!player?.isValid) return;
+    const templates = getCommandAutomationTemplates();
+    const items = [
+      { id: "__export__", labelKey: "cmdauto.exportButton", icon: "textures/items/paper" },
+      { id: "__import__", labelKey: "cmdauto.importButton", icon: "textures/items/book_writable" },
+      ...templates.map(tpl => ({
+        id: tpl.id,
+        labelKey: "cmdauto.templateItem",
+        labelVars: { name: t(tpl.nameKey) },
+        icon: "textures/items/book_normal",
+      })),
+    ];
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.templatesTitle",
+      bodyKey: "cmdauto.templatesBody",
+      items,
+      onSelect: (item) => {
+        if (item.id === "__export__") {
+          NavigationManager.push(player, () => this.showTemplatesMenu(player));
+          return this.showExportMenu(player);
+        }
+        if (item.id === "__import__") {
+          NavigationManager.push(player, () => this.showTemplatesMenu(player));
+          return this.showImportMenu(player);
+        }
+        NavigationManager.push(player, () => this.showTemplatesMenu(player));
+        return this.showTemplateDetail(player, String(item.id));
+      },
+    });
+  }
+
+  showTemplateDetail(player, templateId) {
+    if (!player?.isValid) return;
+    const tpl = getCommandAutomationTemplates().find(t => t.id === templateId);
+    if (!tpl) {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.templateDetailTitle",
+      bodyKey: "cmdauto.templateDetailBody",
+      bodyVars: { name: t(tpl.nameKey), desc: t(tpl.descKey) },
+      items: [
+        { id: "apply", labelKey: "cmdauto.templateApply", icon: "textures/ui/realms_green_check" },
+      ],
+      onSelect: (item) => {
+        if (item.id === "apply") {
+          return showConfirm({
+            player,
+            titleKey: "cmdauto.templateApplyTitle",
+            bodyKey: "cmdauto.templateApplyBody",
+            bodyVars: { name: t(tpl.nameKey) },
+            onCancel: () => this.showTemplateDetail(player, templateId),
+            onConfirm: () => {
+              const res = applyCommandTemplate(templateId, { actor: player.name, groupEnabled: false });
+              if (!res.ok) {
+                reasonToError(player, res.reason, res.detail);
+                return this.showTemplateDetail(player, templateId);
+              }
+              showSuccess(player, t("cmdauto.templateApplied", { name: t(tpl.nameKey) }));
+              return NavigationManager.back(player);
+            },
+          });
+        }
+      },
+    });
+  }
+
+  showExportMenu(player) {
+    if (!player?.isValid) return;
+    try {
+      const payload = exportCommandAutomation({ includeGroups: true, includeJobs: true, includePresets: true });
+      const json = JSON.stringify(payload);
+      const clipped = json.length > (CFG.MAX_IMPORT_CHARS ?? 20000) ? json.slice(0, (CFG.MAX_IMPORT_CHARS ?? 20000)) : json;
+      console.warn("[CommandAutomation][EXPORT]", clipped);
+      return createModalPrompt(player, {
+        titleKey: "cmdauto.exportTitle",
+        fields: [
+          { type: "textField", labelKey: "cmdauto.exportJsonLabel", placeholder: "", defaultValue: clipped },
+        ],
+        onCancel: () => NavigationManager.back(player),
+        onSubmit: () => {
+          showSuccess(player, t("cmdauto.exportDone", { size: clipped.length }));
+          return NavigationManager.back(player);
+        },
+      });
+    } catch (error) {
+      console.warn("[CommandAutomationUI] export error:", error);
+      showError(player, t("ui.errorOccurred"));
+      return NavigationManager.back(player);
+    }
+  }
+
+  showImportMenu(player) {
+    if (!player?.isValid) return;
+    return createModalPrompt(player, {
+      titleKey: "cmdauto.importTitle",
+      fields: [
+        { type: "dropdown", labelKey: "cmdauto.importModeLabel", optionKeys: ["cmdauto.importModeMerge", "cmdauto.importModeReplace"], defaultIndex: 0 },
+        { type: "textField", labelKey: "cmdauto.importJsonLabel", placeholder: t("cmdauto.importJsonPlaceholder"), defaultValue: "" },
+      ],
+      onCancel: () => NavigationManager.back(player),
+      onSubmit: ([modeIdx, jsonText]) => {
+        const raw = String(jsonText ?? "").trim();
+        if (!raw) {
+          showError(player, t("cmdauto.error.invalidPayload"));
+          return this.showImportMenu(player);
+        }
+        if (raw.length > (CFG.MAX_IMPORT_CHARS ?? 20000)) {
+          showError(player, t("cmdauto.error.importTooLarge"));
+          return this.showImportMenu(player);
+        }
+        let payload;
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          showError(player, t("cmdauto.error.invalidPayload"));
+          return this.showImportMenu(player);
+        }
+
+        const mode = Number(modeIdx) === 1 ? "replace" : "merge";
+        const doImport = () => {
+          const res = importCommandAutomation(payload, { mode, actor: player.name });
+          if (!res.ok) {
+            reasonToError(player, res.reason, res.detail);
+            return this.showImportMenu(player);
+          }
+          showSuccess(player, t("cmdauto.importDone", { groups: res.imported.groups, jobs: res.imported.jobs, presets: res.imported.presets }));
+          return NavigationManager.back(player);
+        };
+
+        if (mode === "replace") {
+          return showConfirm({
+            player,
+            titleKey: "cmdauto.importReplaceTitle",
+            bodyKey: "cmdauto.importReplaceBody",
+            onCancel: () => this.showImportMenu(player),
+            onConfirm: doImport,
+          });
+        }
+        return doImport();
       },
     });
   }
