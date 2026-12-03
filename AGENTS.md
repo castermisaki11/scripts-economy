@@ -291,7 +291,11 @@ Database.update(player, "money", (old) => old + delta);
 **ให้ potion effect:** เรียก `grantBuff(player, effectId, level, durationTicks, sourceId)` จาก `buffManager.js`
 
 ## Key conventions
-- `docs/bedrock-db/` — local reference DB ของ Bedrock commands/Script API (อ้างอิง Microsoft Learn) ใช้เช็ค syntax/signature ก่อนเขียนโค้ด ไม่ต้องเดา API
+- `docs/bedrock-db/` — **ฐานข้อมูลอ้างอิง Bedrock ที่ต้องใช้ก่อนเสมอ** (ห้ามเดา API/command)
+  - ก่อนใช้/แก้ `@minecraft/server`, `@minecraft/server-ui` หรือ Bedrock command ให้ค้นใน `docs/bedrock-db/` ก่อน
+  - ไฟล์หลัก: `commands.json`, `script-api.server.classes.json`, `script-api.server.events.json`, `script-api.server.components.json`, `script-api.server.enums.json`, `script-api.server-ui.json`
+  - ตัวอย่าง: `rg -n "runTimeout|ModalFormData|actionbar" docs/bedrock-db`
+  - ถ้าไม่พบใน DB ให้เช็ค Microsoft Learn ทางการ แล้วอัปเดต DB พร้อม `source`/`fetchedAt` ก่อนใช้ในโค้ด (อย่าเดา signature/syntax)
 - `scripts/core/constants.js` — shared constants used by2+ modules only (ADMIN_TAG, BANK_KEY, etc.)
 - `scripts/config/buildConfig.js` — `ADMIN_FEATURES_ENABLED` must stay `true` in source (no-admin is only in build output)
 - All file comments are in Thai. Commands namespace: `prakan:`

@@ -1,6 +1,8 @@
 # ARCHITECTURE.md — scripts-economy
 
 > เอกสารอ้างอิงโครงสร้างโค้ดทั้งหมดของ addon (Script API, Minecraft Bedrock)
+>
+> **Bedrock API/Command reference:** ก่อนใช้หรือแก้ `@minecraft/server`, `@minecraft/server-ui` หรือ command ให้ค้นใน [`docs/bedrock-db/`](docs/bedrock-db/README.md) ก่อนเสมอ ห้ามเดา signature/syntax.
 > อ่านโค้ดจริง 130 ไฟล์ / 22,367 บรรทัด (อัปเดต 2026-12-02) · version ตาม `package.json`
 
 ## สารบัญ
