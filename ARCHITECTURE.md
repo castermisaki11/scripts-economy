@@ -67,7 +67,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
    ├─ systems/affinitySystem      → entityHurt + interval 20 ticks
    ├─ systems/effectResetOnJoinLeave → spawn/leave + beforeEvents.playerLeave
    ├─ systems/mobScaling          → system.runInterval 20 ticks (สเกล HP/damage ตามพื้นที่)
-   ├─ systems/commandAutomation   → worldLoad rehydrate jobs + runtime intervals (Admin command automation)
+   ├─ systems/commandAutomation   → worldLoad rehydrate jobs/groups + runtime intervals/step chains (Admin command automation)
    └─ commands/registerCommands   → import 16 ไฟล์คำสั่ง → definePlayerCommand() ต่อคิว → installCommands()
                                      → system.beforeEvents.startup.subscribe(...)
 ```
@@ -111,7 +111,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `affinityConfig.js` | `AFFINITY_CONFIG` | `expToNext = floor(100 × level^1.2)` · อาวุธ 6 หมวด / ชุดเกราะ 3 หมวด · passive 9 หมวด × 5 tier (level 5/10/20/30/50) · stat growth 9 หมวด × 5 level (10/20/30/40/50) · anti-farm cooldown 20 ticks, ติด entity เดิม 3/5/8 ครั้ง → ได้ exp 100%/50%/25% |
 | `mobScalingConfig.js` | `MOB_SCALING_CONFIG` | สเกล HP/damage ของมอนสเตอร์ตาม level band ของพื้นที่ (ดู `systems/mobScaling.js`) |
 | `gearAffixConfig.js` | `GEAR_AFFIX_CONFIG` | ค่ากำหนด affix/roll ของอุปกรณ์ที่สวมใส่ (ดู `core/gearAffixes.js`, `core/gearRolls.js`) |
-| `commandAutomationConfig.js` | `COMMAND_AUTOMATION_CONFIG` | งานคอมมานอัตโนมัติ Admin: limit jobs/presets/logs, trigger interval/event, interval 10-200 tick, โหมด forever/count/duration, เงื่อนไข, template vars, blacklist คำสั่งเสี่ยง, key `cmdAuto:data` |
+| `commandAutomationConfig.js` | `COMMAND_AUTOMATION_CONFIG` | งานคอมมานอัตโนมัติ Admin: jobs/groups/presets/logs, trigger interval/event, interval 10-200 tick, โหมด forever/count/duration, เงื่อนไข, step chain (delay/stopOnFail/condition), template vars, blacklist คำสั่งเสี่ยง, key `cmdAuto:data` |
 
 **เส้นโค้งเลเวล 3 ระบบแยกกัน:** player `floor(300×level)` ไม่ cap · job `round(180×1.055^(level-1))` cap 50 (~44k EXP ถึง L50) · affinity `round(120×1.05^(level-1))` cap 50 (~25k EXP/หมวด, จูน v1.7.0) — ตรวจทั้ง 3 เส้นด้วย `npm run balance`
 
@@ -252,7 +252,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 | `oreScanner.js` | สแกนแร่ลูกบาศก์ radius 1–8 ทุก 40 ticks แสดงบน action bar | `class OreScanner` สร้างโดย `mainUi.js` · `(2r+1)³` สูงสุด 4,913 blocks/รอบ |
 | `scoreboard.js` | objective `kills/deaths/mined/level` + action bar 5 วิหลังตาย/ฆ่า | `ensureObjective()` **ไม่ได้ export** |
 | `adminEnchant.js` | เอนช้านต์เกราะ+กระเป๋าทุกชิ้นตาม `ENCHANT_MASTER_ORDER` (level สูงสุด 10) | `safeAsync` + `getContainerSize` **ไม่ได้ import/ไม่มีอยู่จริง** → พังตอน evaluate |
-| `commandAutomation.js` | คอมมานอัตโนมัติ Admin: Jobs หลายงาน, Trigger interval/event, Template Variables, เงื่อนไขก่อนรัน, Preset/Macro, Log+Blacklist, โหมด forever/count/duration, Dashboard+Dry Run | world DP `cmdAuto:data` · event: playerJoin/playerLevelUp/questComplete/bossKill · rehydrate ตอน worldLoad (เฉพาะ `ADMIN_FEATURES_ENABLED`) · UI `ui/components/commandAutomationUi.js` |
+| `commandAutomation.js` | คอมมานอัตโนมัติ Admin: Jobs หลายงาน, Groups/Profiles เปิด-ปิดทั้งกลุ่ม, Step Chain (delay/เงื่อนไขต่อขั้น/stopOnFail), Trigger interval/event, Template Variables, เงื่อนไขก่อนรัน, Preset/Macro, Log+Blacklist, โหมด forever/count/duration, Dashboard+Dry Run | world DP `cmdAuto:data` · event: playerJoin/playerLevelUp/questComplete/bossKill · rehydrate ตอน worldLoad (เฉพาะ `ADMIN_FEATURES_ENABLED`) · UI `ui/components/commandAutomationUi.js` |
 | `newPlayerRewards.js` / `ownerSetup.js` | แจกหนังสือเมนูครั้งเดียว (tag `got_ui_*`) · auto-tag `admin` ให้ `castermisaki897` (ปิดใน no-admin) | `playerSpawn` เฉพาะ `initialSpawn` |
 | `effectResetOnJoinLeave.js` | purge บัฟตอน spawn/leave ต้องคู่กับ `effect @s clear` | ไม่งั้น `buffManager` ใส่บัฟกลับภายใน 1 วิ |
 | `questSystem.js` | **facade** re-export 13 API + `import "./quests/events"` | ดูข้อ 10 |
@@ -308,7 +308,7 @@ Bedrock → manifest.modules[].entry = scripts/index.js
 |---|---|
 | `mainUi.js` | `MainMenu` instance สร้างตอนโหลด (`globalThis.mainMenu`) · หนังสือ `minecraft:paper` nameTag `ZEN` ใช้เปิดเมนู (`uiOpenMap` กันเปิดซ้ำ) · ครั้งแรกบังคับ `openUISettings` · เมนูหลัก 12 รายการ + `settings` · เมนูการเงิน 4 รายการ (โอน/ซื้อ/ขาย/effect) |
 | `adminUi.js` | `AdminUI` 8 เมนู: gamemode, gamerule, คอมมานอัตโนมัติ, TP player, TP all (slider range 1–30 + toggle players/passive/hostile/items), ore scanner, menu config, player rewards, enchant gear |
-| `commandAutomationUi.js` | UI จัดการ Command Automation: Jobs, Presets, Run once, Logs, Safety/Blacklist (admin-only) |
+| `commandAutomationUi.js` | UI จัดการ Command Automation: Dashboard, Groups, Jobs (step chain), Presets, Run once, Logs, Safety/Blacklist (admin-only) |
 | `marketUi.js` | แยก UI ออกจาก `playerMarket.js` · หน้าตลาด/cancel/search/sort/own-listing/watchlist/watch-alerts/price/description · `purchaseLocks` กันซื้อซ้ำ · ภาษี `floor(price × 0.1)` เข้าธนาคาร · `pruneExpiredListings()` ทุกครั้งที่เปิดตลาด |
 | `inventoryUi.js` | admin เลือกผู้เล่น → เลือก slot → ลบ/แก้จำนวน/replace ItemStack (ต้องขึ้นต้น `minecraft:`) |
 | `moneyScoreboardUi.js` | 5 หมวด (money/level/mined/kills/deaths) · Top 10 + อันดับตัวเอง · `RANK_ICONS` 10 ระดับ |

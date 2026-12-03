@@ -1,7 +1,7 @@
 // =========================
 // commandAutomationUi.js
 // เมนู Admin สำหรับ Command Automation
-// ครอบคลุม: Jobs, Presets, Logs, Safety/Blacklist, Run once/repeat/count/duration
+// ครอบคลุม: Dashboard, Groups, Jobs+Steps, Presets, Logs, Safety/Blacklist
 // =========================
 
 import { createListMenu, createAmountPrompt, createModalPrompt } from "../framework/UIFramework";
@@ -27,9 +27,14 @@ import {
   moveCommandPreset,
   runCommandPreset,
   runCommandOnce,
+  runCommandJobNow,
   getCommandLogs,
   clearCommandLogs,
   isCommandBlacklisted,
+  createCommandGroup,
+  updateCommandGroup,
+  removeCommandGroup,
+  setCommandGroupEnabled,
 } from "../../systems/commandAutomation";
 
 const CFG = COMMAND_AUTOMATION_CONFIG;
@@ -106,6 +111,9 @@ function reasonToError(player, reason, detail) {
   const key = {
     maxJobs: "cmdauto.error.maxJobs",
     maxPresets: "cmdauto.error.maxPresets",
+    maxGroups: "cmdauto.error.maxGroups",
+    maxSteps: "cmdauto.error.maxSteps",
+    minSteps: "cmdauto.error.minSteps",
     notFound: "cmdauto.error.notFound",
     emptyCommand: "cmdauto.error.emptyCommand",
     emptyCommands: "cmdauto.error.emptyCommands",
@@ -123,6 +131,7 @@ export class CommandAutomationUI {
 
     const items = [
       { id: "dashboard", labelKey: "cmdauto.dashboardButton", icon: "textures/items/compass_item" },
+      { id: "groups", labelKey: "cmdauto.groupsButton", icon: "textures/items/name_tag" },
       { id: "jobs", labelKey: "cmdauto.jobsButton", icon: "textures/items/repeater" },
       { id: "presets", labelKey: "cmdauto.presetsButton", icon: "textures/items/book_normal" },
       { id: "runOnce", labelKey: "cmdauto.runOnceButton", icon: "textures/items/paper" },
@@ -138,6 +147,10 @@ export class CommandAutomationUI {
         if (item.id === "dashboard") {
           NavigationManager.push(player, () => this.showMainMenu(player));
           return this.showDashboard(player);
+        }
+        if (item.id === "groups") {
+          NavigationManager.push(player, () => this.showMainMenu(player));
+          return this.showGroupsMenu(player);
         }
         if (item.id === "jobs") {
           NavigationManager.push(player, () => this.showMainMenu(player));
@@ -232,7 +245,7 @@ export class CommandAutomationUI {
 
   showJobDetail(player, jobId) {
     if (!player?.isValid) return;
-    const { jobs } = getCommandAutomationState();
+    const { jobs, groups } = getCommandAutomationState();
     const job = jobs.find(j => j.id === jobId);
     if (!job) {
       showError(player, t("cmdauto.error.notFound"));
@@ -240,10 +253,14 @@ export class CommandAutomationUI {
     }
 
     const runtime = getCommandJobRuntimeStatus(job.id);
+    const stepCount = Array.isArray(job.steps) ? job.steps.length : 1;
+    const groupName = job.groupId ? (groups.find(g => g.id === job.groupId)?.name ?? job.groupId) : t("cmdauto.groupNone");
     const items = [
       { id: "toggle", labelKey: job.enabled ? "cmdauto.jobDisable" : "cmdauto.jobEnable", icon: job.enabled ? "textures/ui/cancel" : "textures/ui/realms_green_check" },
       { id: "runNow", labelKey: "cmdauto.jobRunNow", icon: "textures/items/paper" },
       { id: "dryRun", labelKey: "cmdauto.jobDryRun", icon: "textures/items/spyglass" },
+      { id: "steps", labelKey: "cmdauto.jobStepsButton", labelVars: { count: stepCount }, icon: "textures/items/map_filled" },
+      { id: "group", labelKey: "cmdauto.jobGroupButton", labelVars: { group: groupName }, icon: "textures/items/name_tag" },
       { id: "edit", labelKey: "cmdauto.jobEdit", icon: "textures/ui/icon_setting" },
       { id: "delete", labelKey: "cmdauto.jobDelete", icon: "textures/ui/trash" },
     ];
@@ -271,6 +288,8 @@ export class CommandAutomationUI {
       enabled: job.enabled ? t("ui.toggleOn") : t("ui.toggleOff"),
       lastRun,
       lastCmd: runtime?.lastResolvedCommand || "-",
+      group: groupName,
+      steps: stepCount,
     };
 
     return createListMenu(player, {
@@ -286,14 +305,22 @@ export class CommandAutomationUI {
           return this.showJobDetail(player, job.id);
         }
         if (item.id === "runNow") {
-          const res = runCommandOnce(job.command, player.name, "job-manual", { eventName: "manual" });
-          if (res.ok) showSuccess(player, t("adminui.commandSuccess", { cmd: res.command }));
+          const res = runCommandJobNow(job.id, player.name, { player, playerName: player.name, eventName: "manual" });
+          if (res.ok) showSuccess(player, t(res.pending ? "cmdauto.jobRunStarted" : "adminui.commandSuccess", { cmd: res.command ?? job.command }));
           else reasonToError(player, res.reason, res.detail);
           return this.showJobDetail(player, job.id);
         }
         if (item.id === "dryRun") {
           NavigationManager.push(player, () => this.showJobDetail(player, job.id));
           return this.showJobDryRun(player, job.id);
+        }
+        if (item.id === "steps") {
+          NavigationManager.push(player, () => this.showJobDetail(player, job.id));
+          return this.showJobStepsMenu(player, job.id);
+        }
+        if (item.id === "group") {
+          NavigationManager.push(player, () => this.showJobDetail(player, job.id));
+          return this.showJobGroupPicker(player, job.id);
         }
         if (item.id === "edit") {
           NavigationManager.push(player, () => this.showJobDetail(player, job.id));
@@ -318,6 +345,205 @@ export class CommandAutomationUI {
     });
   }
 
+  showJobGroupPicker(player, jobId) {
+    if (!player?.isValid) return;
+    const { jobs, groups } = getCommandAutomationState();
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+
+    const items = [
+      { id: "__none__", labelKey: "cmdauto.groupNone", icon: job.groupId ? "textures/blocks/barrier" : "textures/ui/realms_green_check" },
+      ...groups.map(g => ({
+        id: g.id,
+        labelKey: "cmdauto.groupPickItem",
+        labelVars: { name: g.name, state: g.enabled ? t("ui.toggleOn") : t("ui.toggleOff") },
+        icon: job.groupId === g.id ? "textures/ui/realms_green_check" : "textures/items/name_tag",
+      })),
+    ];
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.jobGroupPickTitle",
+      bodyKey: "cmdauto.jobGroupPickBody",
+      bodyVars: { name: job.name },
+      items,
+      onSelect: (item) => {
+        const groupId = item.id === "__none__" ? null : String(item.id);
+        const res = updateCommandJob(job.id, { groupId, resetRuntime: false });
+        if (!res.ok) reasonToError(player, res.reason, res.detail);
+        else showSuccess(player, t("cmdauto.jobGroupSetMsg", { name: job.name }));
+        return NavigationManager.back(player);
+      },
+    });
+  }
+
+  showJobStepsMenu(player, jobId) {
+    if (!player?.isValid) return;
+    const { jobs } = getCommandAutomationState();
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+    const steps = Array.isArray(job.steps) && job.steps.length > 0 ? job.steps : [{ command: job.command, delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }];
+    const items = [
+      { id: "__add__", labelKey: "cmdauto.stepAddButton", icon: ICONS.save },
+      ...steps.map((step, idx) => {
+        const cond = step.condition?.type && step.condition.type !== "none"
+          ? t(CONDITION_LABEL_KEYS[step.condition.type] ?? "cmdauto.condition.none")
+          : t("cmdauto.condition.none");
+        return {
+          id: `step:${idx}`,
+          labelKey: "cmdauto.stepItem",
+          labelVars: { index: idx + 1, cmd: String(step.command ?? "").slice(0, 28), delay: step.delayTicks ?? 0, cond },
+          icon: "textures/items/paper",
+        };
+      }),
+    ];
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.stepsTitle",
+      bodyKey: "cmdauto.stepsBody",
+      bodyVars: { name: job.name, count: steps.length, max: CFG.MAX_STEPS ?? 5 },
+      items,
+      onSelect: (item) => {
+        if (item.id === "__add__") {
+          if (steps.length >= (CFG.MAX_STEPS ?? 5)) {
+            showError(player, t("cmdauto.error.maxSteps"));
+            return this.showJobStepsMenu(player, job.id);
+          }
+          NavigationManager.push(player, () => this.showJobStepsMenu(player, job.id));
+          return this.showJobStepEditor(player, job.id, null);
+        }
+        if (String(item.id).startsWith("step:")) {
+          const idx = Number(String(item.id).slice(5));
+          NavigationManager.push(player, () => this.showJobStepsMenu(player, job.id));
+          return this.showJobStepDetail(player, job.id, idx);
+        }
+      },
+    });
+  }
+
+  showJobStepDetail(player, jobId, index) {
+    if (!player?.isValid) return;
+    const { jobs } = getCommandAutomationState();
+    const job = jobs.find(j => j.id === jobId);
+    const steps = Array.isArray(job?.steps) ? job.steps : [];
+    const step = steps[index];
+    if (!job || !step) {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+
+    const condLabel = t(CONDITION_LABEL_KEYS[step.condition?.type] ?? "cmdauto.condition.none");
+    return createListMenu(player, {
+      titleKey: "cmdauto.stepDetailTitle",
+      bodyKey: "cmdauto.stepDetailBody",
+      bodyVars: {
+        index: index + 1,
+        total: steps.length,
+        cmd: step.command ?? "",
+        delay: step.delayTicks ?? 0,
+        cond: condLabel,
+        condValue: step.condition?.value ?? 0,
+        stop: step.stopOnFail !== false ? t("ui.toggleOn") : t("ui.toggleOff"),
+      },
+      items: [
+        { id: "edit", labelKey: "cmdauto.jobEdit", icon: "textures/ui/icon_setting" },
+        { id: "up", labelKey: "cmdauto.presetMoveUp", icon: ICONS.prevPage },
+        { id: "down", labelKey: "cmdauto.presetMoveDown", icon: ICONS.nextPage },
+        { id: "delete", labelKey: "cmdauto.jobDelete", icon: "textures/ui/trash" },
+      ],
+      onSelect: (item) => {
+        if (item.id === "edit") {
+          return this.showJobStepEditor(player, jobId, index);
+        }
+        if (item.id === "up" || item.id === "down") {
+          const latest = getCommandAutomationState().jobs.find(j => j.id === jobId);
+          const arr = Array.isArray(latest?.steps) ? [...latest.steps] : [];
+          const target = item.id === "up" ? index - 1 : index + 1;
+          if (target < 0 || target >= arr.length) return this.showJobStepDetail(player, jobId, index);
+          const [moved] = arr.splice(index, 1);
+          arr.splice(target, 0, moved);
+          const res = updateCommandJob(jobId, { steps: arr, command: arr[0]?.command ?? "", resetRuntime: false });
+          if (!res.ok) reasonToError(player, res.reason, res.detail);
+          return this.showJobStepDetail(player, jobId, target);
+        }
+        if (item.id === "delete") {
+          const latest = getCommandAutomationState().jobs.find(j => j.id === jobId);
+          const arr = Array.isArray(latest?.steps) ? [...latest.steps] : [];
+          if (arr.length <= 1) {
+            showError(player, t("cmdauto.error.minSteps"));
+            return this.showJobStepDetail(player, jobId, index);
+          }
+          arr.splice(index, 1);
+          const res = updateCommandJob(jobId, { steps: arr, command: arr[0]?.command ?? "", resetRuntime: false });
+          if (!res.ok) reasonToError(player, res.reason, res.detail);
+          else showSuccess(player, t("cmdauto.stepDeletedMsg"));
+          return NavigationManager.back(player);
+        }
+      },
+    });
+  }
+
+  showJobStepEditor(player, jobId, stepIndex) {
+    if (!player?.isValid) return;
+    const { jobs } = getCommandAutomationState();
+    const job = jobs.find(j => j.id === jobId);
+    if (!job) {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+    const steps = Array.isArray(job.steps) ? [...job.steps] : [{ command: job.command, delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }];
+    const isEdit = Number.isInteger(stepIndex) && steps[stepIndex];
+    const step = isEdit ? steps[stepIndex] : { command: "", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true };
+
+    return createModalPrompt(player, {
+      titleKey: isEdit ? "cmdauto.stepEditTitle" : "cmdauto.stepAddTitle",
+      fields: [
+        { type: "textField", labelKey: "cmdauto.stepCommandLabel", placeholder: t("adminui.commandPlaceholder"), defaultValue: step.command ?? "" },
+        { type: "slider", labelKey: "cmdauto.stepDelayLabel", min: 0, max: CFG.MAX_STEP_DELAY_TICKS ?? 200, step: 5, defaultValue: clampNum(step.delayTicks, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200, 0) },
+        { type: "dropdown", labelKey: "cmdauto.jobConditionLabel", optionKeys: CFG.CONDITION_TYPES.map(c => CONDITION_LABEL_KEYS[c]), defaultIndex: conditionIndex(step.condition?.type) },
+        { type: "slider", labelKey: "cmdauto.jobConditionValueLabel", min: 0, max: 500, step: 1, defaultValue: clampNum(step.condition?.value, 0, 500, 0) },
+        { type: "toggle", labelKey: "cmdauto.stepStopOnFailLabel", defaultValue: step.stopOnFail !== false },
+      ],
+      onCancel: () => NavigationManager.back(player),
+      onSubmit: ([command, delay, condIdx, condValue, stopOnFail]) => {
+        const cmd = String(command ?? "").trim();
+        if (!cmd) {
+          showError(player, t("cmdauto.error.emptyCommand"));
+          return this.showJobStepEditor(player, jobId, stepIndex);
+        }
+        const blocked = isCommandBlacklisted(cmd);
+        if (blocked.blocked) {
+          showError(player, t("cmdauto.error.blacklistedDetail", { detail: blocked.reason }));
+          return this.showJobStepEditor(player, jobId, stepIndex);
+        }
+
+        const nextStep = {
+          command: cmd,
+          delayTicks: clampNum(delay, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200, 0),
+          condition: { type: conditionTypeFromIndex(condIdx), value: clampNum(condValue, 0, 500, 0) },
+          stopOnFail: Boolean(stopOnFail),
+        };
+
+        const nextSteps = [...steps];
+        if (isEdit) nextSteps[stepIndex] = nextStep;
+        else nextSteps.push(nextStep);
+
+        const res = updateCommandJob(jobId, { steps: nextSteps, command: nextSteps[0]?.command ?? cmd, resetRuntime: false });
+        if (!res.ok) {
+          reasonToError(player, res.reason, res.detail);
+          return this.showJobStepEditor(player, jobId, stepIndex);
+        }
+        showSuccess(player, t(isEdit ? "cmdauto.stepUpdatedMsg" : "cmdauto.stepAddedMsg"));
+        return NavigationManager.back(player);
+      },
+    });
+  }
+
   showJobDryRun(player, jobId) {
     if (!player?.isValid) return;
     const res = dryRunCommandJob(jobId, player.name, { player, playerName: player.name, eventName: "dryRun" });
@@ -331,6 +557,10 @@ export class CommandAutomationUI {
       ? `${t("cmdauto.trigger.event")}: ${t(EVENT_LABEL_KEYS[res.trigger.event] ?? "cmdauto.event.playerJoin")}`
       : t("cmdauto.trigger.interval");
 
+    const stepLines = Array.isArray(res.steps) ? res.steps.map(s =>
+      `#${s.index} ${s.ok ? "OK" : "BLOCK"} d${s.delayTicks} ${s.stopOnFail ? "STOP" : "CONT"} ${s.conditionOk ? "COND" : "COND!"}\n  /${s.resolved}${s.blacklistDetail ? `\n  ! ${s.blacklistDetail}` : ""}`
+    ) : [];
+
     const body = [
       `${t("cmdauto.dryRunFieldTemplate")}: /${res.template}`,
       `${t("cmdauto.dryRunFieldResolved")}: /${res.resolved}`,
@@ -339,6 +569,7 @@ export class CommandAutomationUI {
       `${t("cmdauto.dryRunFieldTrigger")}: ${triggerLabel} ${res.triggerReady ? "" : `(${res.triggerReason ?? ""})`}`,
       `${t("cmdauto.dryRunFieldEnabled")}: ${res.enabled ? t("ui.toggleOn") : t("ui.toggleOff")}`,
       "",
+      ...(stepLines.length > 0 ? [t("cmdauto.dryRunStepsHeader"), ...stepLines, ""] : []),
       res.ok && res.conditionOk ? t("cmdauto.dryRunReady") : t("cmdauto.dryRunBlocked"),
     ].join("\n");
 
@@ -353,8 +584,8 @@ export class CommandAutomationUI {
         if (item.id === "run") {
           const job = getCommandAutomationState().jobs.find(j => j.id === jobId);
           if (!job) return NavigationManager.back(player);
-          const runRes = runCommandOnce(job.command, player.name, "job-dryrun-run", { player, playerName: player.name, eventName: "manual" });
-          if (runRes.ok) showSuccess(player, t("adminui.commandSuccess", { cmd: runRes.command }));
+          const runRes = runCommandJobNow(job.id, player.name, { player, playerName: player.name, eventName: "manual" });
+          if (runRes.ok) showSuccess(player, t(runRes.pending ? "cmdauto.jobRunStarted" : "adminui.commandSuccess", { cmd: runRes.command ?? job.command }));
           else reasonToError(player, runRes.reason, runRes.detail);
           return this.showJobDryRun(player, jobId);
         }
@@ -410,6 +641,10 @@ export class CommandAutomationUI {
           resetRuntime: !isEdit || Boolean(enabled),
         };
 
+        if (isEdit && Array.isArray(existingJob.steps) && existingJob.steps.length > 0) {
+          payload.steps = existingJob.steps.map((s, i) => i === 0 ? { ...s, command: payload.command } : { ...s });
+        }
+
         const blocked = isCommandBlacklisted(payload.command);
         if (blocked.blocked) {
           showError(player, t("cmdauto.error.blacklistedDetail", { detail: blocked.reason }));
@@ -431,6 +666,129 @@ export class CommandAutomationUI {
       showError(player, t("ui.errorOccurred"));
       return NavigationManager.back(player);
     }
+  }
+
+  showGroupsMenu(player) {
+    if (!player?.isValid) return;
+    const { groups, jobs } = getCommandAutomationState();
+    const items = [
+      { id: "__add__", labelKey: "cmdauto.groupAddButton", icon: ICONS.save },
+      ...groups.map(group => {
+        const count = jobs.filter(j => j.groupId === group.id).length;
+        return {
+          id: group.id,
+          labelKey: "cmdauto.groupItem",
+          labelVars: { name: group.name, count, state: group.enabled ? t("ui.toggleOn") : t("ui.toggleOff") },
+          icon: group.enabled ? "textures/ui/realms_green_check" : "textures/ui/cancel",
+        };
+      }),
+    ];
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.groupsTitle",
+      bodyKey: "cmdauto.groupsBody",
+      bodyVars: { count: groups.length, max: CFG.MAX_GROUPS ?? 10 },
+      items,
+      onSelect: (item) => {
+        if (item.id === "__add__") {
+          NavigationManager.push(player, () => this.showGroupsMenu(player));
+          return this.showGroupEditor(player, null);
+        }
+        const group = groups.find(g => g.id === item.id);
+        if (!group) {
+          showError(player, t("cmdauto.error.notFound"));
+          return this.showGroupsMenu(player);
+        }
+        NavigationManager.push(player, () => this.showGroupsMenu(player));
+        return this.showGroupDetail(player, group.id);
+      },
+    });
+  }
+
+  showGroupDetail(player, groupId) {
+    if (!player?.isValid) return;
+    const { groups, jobs } = getCommandAutomationState();
+    const group = groups.find(g => g.id === groupId);
+    if (!group) {
+      showError(player, t("cmdauto.error.notFound"));
+      return NavigationManager.back(player);
+    }
+    const members = jobs.filter(j => j.groupId === group.id);
+    const items = [
+      { id: "toggle", labelKey: group.enabled ? "cmdauto.groupDisable" : "cmdauto.groupEnable", icon: group.enabled ? "textures/ui/cancel" : "textures/ui/realms_green_check" },
+      { id: "edit", labelKey: "cmdauto.groupEdit", icon: "textures/ui/icon_setting" },
+      { id: "delete", labelKey: "cmdauto.groupDelete", icon: "textures/ui/trash" },
+      ...members.map(job => ({
+        id: `job:${job.id}`,
+        labelKey: "cmdauto.groupJobItem",
+        labelVars: { name: job.name, status: formatJobStatusLine(job) },
+        icon: job.enabled ? "textures/items/repeater" : "textures/blocks/barrier",
+      })),
+    ];
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.groupDetailTitle",
+      bodyKey: "cmdauto.groupDetailBody",
+      bodyVars: { name: group.name, state: group.enabled ? t("ui.toggleOn") : t("ui.toggleOff"), count: members.length },
+      items,
+      onSelect: (item) => {
+        if (item.id === "toggle") {
+          const res = setCommandGroupEnabled(group.id, !group.enabled);
+          if (!res.ok) reasonToError(player, res.reason, res.detail);
+          else showSuccess(player, t(group.enabled ? "cmdauto.groupDisabledMsg" : "cmdauto.groupEnabledMsg", { name: group.name }));
+          return this.showGroupDetail(player, group.id);
+        }
+        if (item.id === "edit") {
+          NavigationManager.push(player, () => this.showGroupDetail(player, group.id));
+          return this.showGroupEditor(player, group);
+        }
+        if (item.id === "delete") {
+          return showConfirm({
+            player,
+            titleKey: "cmdauto.groupDeleteTitle",
+            bodyKey: "cmdauto.groupDeleteBody",
+            bodyVars: { name: group.name },
+            onCancel: () => this.showGroupDetail(player, group.id),
+            onConfirm: () => {
+              const res = removeCommandGroup(group.id);
+              if (!res.ok) reasonToError(player, res.reason, res.detail);
+              else showSuccess(player, t("cmdauto.groupDeletedMsg", { name: group.name }));
+              return NavigationManager.back(player);
+            },
+          });
+        }
+        if (String(item.id).startsWith("job:")) {
+          const jobId = String(item.id).slice(4);
+          NavigationManager.push(player, () => this.showGroupDetail(player, group.id));
+          return this.showJobDetail(player, jobId);
+        }
+      },
+    });
+  }
+
+  showGroupEditor(player, existingGroup) {
+    if (!player?.isValid) return;
+    const isEdit = !!existingGroup;
+    return createModalPrompt(player, {
+      titleKey: isEdit ? "cmdauto.groupEditTitle" : "cmdauto.groupCreateTitle",
+      fields: [
+        { type: "textField", labelKey: "cmdauto.groupNameLabel", placeholder: t("cmdauto.groupNamePlaceholder"), defaultValue: existingGroup?.name ?? "" },
+        { type: "toggle", labelKey: "cmdauto.groupEnabledLabel", defaultValue: existingGroup?.enabled === true },
+      ],
+      onCancel: () => NavigationManager.back(player),
+      onSubmit: ([name, enabled]) => {
+        const payload = { name: String(name ?? "").trim(), enabled: Boolean(enabled), createdBy: player.name };
+        const res = isEdit ? updateCommandGroup(existingGroup.id, payload) : createCommandGroup(payload);
+        if (!res.ok) {
+          reasonToError(player, res.reason, res.detail);
+          return this.showGroupEditor(player, existingGroup);
+        }
+        // If creating enabled group or editing, don't auto-toggle jobs here except explicit group toggle button.
+        // But if group created as enabled, it has no jobs yet - fine.
+        showSuccess(player, t(isEdit ? "cmdauto.groupUpdatedMsg" : "cmdauto.groupCreatedMsg", { name: res.group.name }));
+        return NavigationManager.back(player);
+      },
+    });
   }
 
   showPresetsMenu(player) {

@@ -2,6 +2,8 @@
 // commandAutomation.js
 // ระบบ Command Automation สำหรับ Admin
 // - งานรันคอมมานหลายรายการ (เปิด/ปิดรายงาน, interval 10-200 tick)
+// - Groups/Profiles (เปิด-ปิดทั้งกลุ่มได้ปุ่มเดียว)
+// - Action Chain/Step Runner (หลายขั้นตอน, delay, เงื่อนไขต่อขั้น, stopOnFail)
 // - Preset/Macro (ชุดคอมมานกดรันเดียว)
 // - เงื่อนไขก่อนรัน (ผู้เล่นออนไลน์/กลางคืน/entity/item เกินกำหนด)
 // - Command Log & Safety Guard (blacklist + rolling log)
@@ -18,14 +20,40 @@ import { ADMIN_FEATURES_ENABLED } from "../config/buildConfig";
 const CFG = COMMAND_AUTOMATION_CONFIG;
 const STORAGE_KEY = CFG.STORAGE_KEY;
 
-let data = { jobs: [], presets: [], logs: [] };
+let data = { jobs: [], presets: [], logs: [], groups: [] };
 let loaded = false;
 const runtimeIntervals = new Map(); // jobId -> intervalId
+const runningChains = new Set(); // jobId currently executing step chain
 
 function clamp(n, min, max) {
   const v = Math.floor(Number(n));
   if (!Number.isFinite(v)) return min;
   return Math.max(min, Math.min(max, v));
+}
+
+function scheduleDelay(fn, ticks) {
+  const delay = Math.max(0, Math.floor(Number(ticks) || 0));
+  if (typeof system.runTimeout === "function") return system.runTimeout(fn, delay);
+  // Fallback for stubs/environments without runTimeout: approximate delay with runInterval.
+  if (delay <= 0) {
+    if (typeof system.run === "function") { system.run(fn); return 0; }
+    fn();
+    return 0;
+  }
+  if (typeof system.runInterval === "function" && typeof system.clearRun === "function") {
+    let elapsed = 0;
+    const id = system.runInterval(() => {
+      elapsed += 1;
+      if (elapsed >= delay) {
+        try { system.clearRun(id); } catch {}
+        fn();
+      }
+    }, 1);
+    return id;
+  }
+  if (typeof system.run === "function") { system.run(fn); return 0; }
+  fn();
+  return 0;
 }
 
 function safeString(value, maxLen) {
@@ -104,7 +132,7 @@ export function resolveCommandTemplate(command, actorName = "admin", extra = {})
 }
 
 function defaultData() {
-  return { jobs: [], presets: [], logs: [] };
+  return { jobs: [], presets: [], logs: [], groups: [] };
 }
 
 function loadData() {
@@ -117,6 +145,7 @@ function loadData() {
         jobs: Array.isArray(parsed?.jobs) ? parsed.jobs : [],
         presets: Array.isArray(parsed?.presets) ? parsed.presets : [],
         logs: Array.isArray(parsed?.logs) ? parsed.logs : [],
+        groups: Array.isArray(parsed?.groups) ? parsed.groups : [],
       };
     } else {
       data = defaultData();
@@ -150,6 +179,10 @@ function getLogs() {
   return loadData().logs;
 }
 
+function getGroups() {
+  return loadData().groups;
+}
+
 function persist() {
   saveData();
 }
@@ -162,12 +195,17 @@ function findPreset(id) {
   return getPresets().find(p => p.id === id) ?? null;
 }
 
+function findGroup(id) {
+  return getGroups().find(g => g.id === id) ?? null;
+}
+
 export function getCommandAutomationState() {
   loadData();
   return {
-    jobs: getJobs().map(j => ({ ...j, condition: { ...normalizeCondition(j.condition), }, trigger: normalizeTrigger(j.trigger) })),
+    jobs: getJobs().map(j => normalizeJob(j, j)),
     presets: getPresets().map(p => ({ ...p, commands: Array.isArray(p.commands) ? p.commands.map(c => ({ ...c })) : [] })),
     logs: getLogs().map(l => ({ ...l })),
+    groups: getGroups().map(g => normalizeGroup(g, g)),
   };
 }
 
@@ -211,6 +249,39 @@ function normalizeMode(mode) {
   return CFG.MODE_TYPES.includes(mode) ? mode : "forever";
 }
 
+function normalizeStep(input, fallbackCommand = "") {
+  const src = input && typeof input === "object" ? input : {};
+  const command = normalizeCommand(src.command ?? fallbackCommand ?? "");
+  const delayTicks = clamp(src.delayTicks ?? 0, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200);
+  const condition = normalizeCondition(src.condition ?? { type: "none", value: 0 });
+  const stopOnFail = src.stopOnFail !== false;
+  return { command, delayTicks, condition, stopOnFail };
+}
+
+function normalizeSteps(input, existingJob = null, fallbackCommand = "") {
+  const raw = Array.isArray(input?.steps)
+    ? input.steps
+    : Array.isArray(existingJob?.steps)
+      ? existingJob.steps
+      : null;
+
+  let steps = [];
+  if (Array.isArray(raw) && raw.length > 0) {
+    steps = raw.map((s, i) => normalizeStep(s, i === 0 ? fallbackCommand : "")).slice(0, CFG.MAX_STEPS ?? 5);
+  } else {
+    const cmd = normalizeCommand(input?.command ?? existingJob?.command ?? fallbackCommand ?? "");
+    steps = [normalizeStep({ command: cmd, delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }, cmd)];
+  }
+
+  if (steps.length === 0) {
+    steps = [normalizeStep({ command: fallbackCommand, delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }, fallbackCommand)];
+  }
+
+  // Ensure step 0 has command fallback
+  if (!steps[0].command && fallbackCommand) steps[0].command = normalizeCommand(fallbackCommand);
+  return steps;
+}
+
 function normalizeTrigger(trigger, existing = null) {
   const src = trigger ?? existing ?? { type: "interval" };
   const type = CFG.TRIGGER_TYPES.includes(src?.type) ? src.type : "interval";
@@ -222,15 +293,34 @@ function normalizeTrigger(trigger, existing = null) {
   return { type: "interval" };
 }
 
+function normalizeGroup(input, existing = null) {
+  return {
+    id: existing?.id ?? makeId("grp"),
+    name: safeString(input?.name ?? existing?.name ?? "Group", CFG.MAX_NAME_LENGTH) || "Group",
+    enabled: Boolean(input?.enabled ?? existing?.enabled ?? false),
+    createdBy: safeString(existing?.createdBy ?? input?.createdBy ?? "admin", 32),
+    createdAt: typeof existing?.createdAt === "number" ? existing.createdAt : nowMs(),
+    updatedAt: nowMs(),
+  };
+}
+
 function normalizeJob(input, existing = null) {
   const mode = normalizeMode(input?.mode ?? existing?.mode);
   const countLimit = clamp(input?.countLimit ?? existing?.countLimit ?? CFG.DEFAULT_COUNT, 1, CFG.MAX_COUNT);
   const durationSeconds = clamp(input?.durationSeconds ?? existing?.durationSeconds ?? CFG.DEFAULT_DURATION_SECONDS, 1, CFG.MAX_DURATION_SECONDS);
   const trigger = normalizeTrigger(input?.trigger ?? existing?.trigger, existing?.trigger);
+  const fallbackCommand = normalizeCommand(input?.command ?? existing?.command ?? "");
+  const steps = normalizeSteps(input, existing, fallbackCommand);
+  const primaryCommand = normalizeCommand(steps[0]?.command ?? fallbackCommand ?? "");
+  const rawGroupId = input?.groupId !== undefined ? input.groupId : existing?.groupId;
+  const groupId = typeof rawGroupId === "string" && rawGroupId ? rawGroupId : null;
+
   const job = {
     id: existing?.id ?? makeId("cmd"),
     name: safeString(input?.name ?? existing?.name ?? "Command Job", CFG.MAX_NAME_LENGTH) || "Command Job",
-    command: normalizeCommand(input?.command ?? existing?.command ?? ""),
+    command: primaryCommand,
+    steps,
+    groupId,
     intervalTicks: clamp(input?.intervalTicks ?? existing?.intervalTicks ?? CFG.DEFAULT_INTERVAL_TICKS, CFG.MIN_INTERVAL_TICKS, CFG.MAX_INTERVAL_TICKS),
     enabled: Boolean(input?.enabled ?? existing?.enabled ?? false),
     mode,
@@ -253,9 +343,14 @@ function normalizeJob(input, existing = null) {
 }
 
 function validateJob(job) {
-  if (!job.command) return "emptyCommand";
-  const blocked = isCommandBlacklisted(job.command);
-  if (blocked.blocked) return "blacklisted";
+  const steps = Array.isArray(job?.steps) && job.steps.length > 0 ? job.steps : [{ command: job?.command ?? "" }];
+  if (steps.length === 0) return "emptyCommand";
+  for (const step of steps) {
+    const cmd = normalizeCommand(step?.command ?? "");
+    if (!cmd) return "emptyCommand";
+    const blocked = isCommandBlacklisted(cmd);
+    if (blocked.blocked) return "blacklisted";
+  }
   return null;
 }
 
@@ -264,7 +359,8 @@ export function createCommandJob(input) {
   if (getJobs().length >= CFG.MAX_JOBS) return { ok: false, reason: "maxJobs" };
   const job = normalizeJob(input);
   const err = validateJob(job);
-  if (err) return { ok: false, reason: err, detail: isCommandBlacklisted(job.command).reason };
+  const blockedStep = (job.steps ?? []).map(s => isCommandBlacklisted(s.command)).find(b => b.blocked);
+  if (err) return { ok: false, reason: err, detail: blockedStep?.reason ?? isCommandBlacklisted(job.command).reason };
   getJobs().push(job);
   persist();
   if (job.enabled) startJobRuntime(job.id);
@@ -284,7 +380,8 @@ export function updateCommandJob(id, patch) {
     next.endsAtMs = null;
   }
   const err = validateJob(next);
-  if (err) return { ok: false, reason: err, detail: isCommandBlacklisted(next.command).reason };
+  const blockedStep = (next.steps ?? []).map(s => isCommandBlacklisted(s.command)).find(b => b.blocked);
+  if (err) return { ok: false, reason: err, detail: blockedStep?.reason ?? isCommandBlacklisted(next.command).reason };
   jobs[idx] = next;
   persist();
   syncJobRuntime(next.id);
@@ -317,6 +414,89 @@ export function setCommandJobEnabled(id, enabled) {
   persist();
   syncJobRuntime(id);
   return { ok: true, job: { ...job } };
+}
+
+export function createCommandGroup(input) {
+  loadData();
+  if (getGroups().length >= (CFG.MAX_GROUPS ?? 10)) return { ok: false, reason: "maxGroups" };
+  const group = normalizeGroup(input);
+  if (!group.name) return { ok: false, reason: "emptyName" };
+  getGroups().push(group);
+  persist();
+  return { ok: true, group: normalizeGroup(group, group) };
+}
+
+export function updateCommandGroup(id, patch) {
+  loadData();
+  const groups = getGroups();
+  const idx = groups.findIndex(g => g.id === id);
+  if (idx < 0) return { ok: false, reason: "notFound" };
+  const prev = groups[idx];
+  const next = normalizeGroup({ ...prev, ...patch, id: prev.id, createdBy: prev.createdBy, createdAt: prev.createdAt }, prev);
+  if (!next.name) return { ok: false, reason: "emptyName" };
+  groups[idx] = next;
+  persist();
+  return { ok: true, group: normalizeGroup(next, next) };
+}
+
+export function removeCommandGroup(id) {
+  loadData();
+  const groups = getGroups();
+  const idx = groups.findIndex(g => g.id === id);
+  if (idx < 0) return { ok: false, reason: "notFound" };
+  groups.splice(idx, 1);
+  // Detach jobs from removed group
+  const detached = [];
+  for (const job of getJobs()) {
+    if (job.groupId === id) {
+      job.groupId = null;
+      job.updatedAt = nowMs();
+      detached.push(job.id);
+    }
+  }
+  persist();
+  for (const jobId of detached) syncJobRuntime(jobId);
+  return { ok: true };
+}
+
+export function setCommandGroupEnabled(id, enabled) {
+  loadData();
+  const group = findGroup(id);
+  if (!group) return { ok: false, reason: "notFound" };
+  group.enabled = Boolean(enabled);
+  group.updatedAt = nowMs();
+
+  const affected = [];
+  for (const job of getJobs()) {
+    if (job.groupId !== id) continue;
+    const res = setCommandJobEnabledInternal(job, group.enabled, { persist: false, resetRuntime: group.enabled });
+    affected.push({ id: job.id, enabled: job.enabled, ok: res.ok });
+  }
+  persist();
+  for (const job of getJobs()) {
+    if (job.groupId === id) syncJobRuntime(job.id);
+  }
+  return { ok: true, group: normalizeGroup(group, group), affected };
+}
+
+function setCommandJobEnabledInternal(job, enabled, opts = {}) {
+  if (!job) return { ok: false, reason: "notFound" };
+  job.enabled = Boolean(enabled);
+  job.updatedAt = nowMs();
+  if (job.enabled) {
+    if (opts.resetRuntime || job.mode === "count") job.runCount = 0;
+    if (job.mode === "duration") job.endsAtMs = nowMs() + clamp(job.durationSeconds, 1, CFG.MAX_DURATION_SECONDS) * 1000;
+  } else {
+    job.endsAtMs = null;
+  }
+  if (opts.persist !== false) persist();
+  return { ok: true, job };
+}
+
+export function getCommandGroup(id) {
+  loadData();
+  const g = findGroup(id);
+  return g ? normalizeGroup(g, g) : null;
 }
 
 function isNightTime() {
@@ -411,41 +591,117 @@ export function runCommandOnce(command, actorName = "admin", source = "manual", 
   return result;
 }
 
+export function runCommandJobNow(jobId, actorName = "admin", context = {}) {
+  loadData();
+  const job = findJob(jobId);
+  if (!job) return { ok: false, reason: "notFound" };
+  // Manual run: bypass interval trigger but still respect command safety and step logic.
+  // We run as a one-off chain execution; do not require enabled.
+  const normalized = normalizeJob(job, job);
+  const fakeJob = { ...normalized, enabled: true, createdBy: safeString(actorName, 32) || normalized.createdBy };
+  // Use executeJob logic on a temporary view? Easier: run steps directly here.
+  const steps = Array.isArray(normalized.steps) && normalized.steps.length > 0 ? normalized.steps : [{ command: normalized.command, delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }];
+  // For manual run with delays, schedule chain-like execution but don't touch runCount/mode counters.
+  if (steps.length <= 1 && clamp(steps[0]?.delayTicks ?? 0, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200) === 0) {
+    const step = steps[0];
+    const stepCond = evaluateCondition(step?.condition);
+    if (!stepCond.ok) return { ok: true, reason: "stepConditionNotMet", command: normalizeCommand(step?.command ?? normalized.command) };
+    const result = runCommandString(step?.command ?? normalized.command, actorName, context);
+    addLog({ type: "jobRunNow", source: "manual", actor: safeString(actorName, 32), jobId: normalized.id, jobName: normalized.name, command: result.command ?? normalized.command, template: result.template ?? normalized.command, ok: result.ok, reason: result.reason ?? null, detail: result.detail ?? result.error ?? null });
+    return result;
+  }
+
+  // Async chain for manual run
+  let index = 0;
+  const runNext = () => {
+    if (index >= steps.length) return;
+    const step = steps[index];
+    const stepNo = index + 1;
+    const stepCond = evaluateCondition(step?.condition);
+    if (!stepCond.ok) {
+      addLog({ type: "jobStep", source: "manual", actor: safeString(actorName, 32), jobId: normalized.id, jobName: normalized.name, command: step.command, template: step.command, ok: true, reason: "stepConditionNotMet", detail: `manual step ${stepNo}/${steps.length} skipped` });
+      index += 1;
+      runNext();
+      return;
+    }
+    const exec = () => {
+      const result = runCommandString(step.command, actorName, context);
+      addLog({ type: "jobStep", source: "manual", actor: safeString(actorName, 32), jobId: normalized.id, jobName: normalized.name, command: result.command ?? step.command, template: result.template ?? step.command, ok: result.ok, reason: result.reason ?? null, detail: `manual step ${stepNo}/${steps.length}${result.detail || result.error ? ` | ${result.detail ?? result.error}` : ""}` });
+      if (!result.ok && step.stopOnFail !== false) return;
+      index += 1;
+      if (index < steps.length) runNext();
+    };
+    const delay = clamp(step.delayTicks ?? 0, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200);
+    if (delay > 0) scheduleDelay(() => { try { exec(); } catch (e) { console.warn("[CommandAutomation] manual chain error:", e); } }, delay);
+    else exec();
+  };
+  runNext();
+  return { ok: true, pending: true, command: normalized.command };
+}
+
 export function dryRunCommandJob(jobId, actorName = "admin", context = {}) {
   loadData();
   const job = findJob(jobId);
   if (!job) return { ok: false, reason: "notFound" };
 
-  const template = normalizeCommand(job.command);
-  const resolved = resolveCommandTemplate(template, actorName, context);
-  const templateBlocked = isCommandBlacklisted(template);
-  const resolvedBlocked = isCommandBlacklisted(resolved);
-  const cond = evaluateCondition(job.condition);
+  const normalizedJob = normalizeJob(job, job);
+  const steps = normalizedJob.steps.map((step, idx) => {
+    const template = normalizeCommand(step.command);
+    const resolved = resolveCommandTemplate(template, actorName, context);
+    const templateBlocked = isCommandBlacklisted(template);
+    const resolvedBlocked = isCommandBlacklisted(resolved);
+    const stepCond = evaluateCondition(step.condition);
+    return {
+      index: idx + 1,
+      template,
+      resolved,
+      delayTicks: clamp(step.delayTicks, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200),
+      stopOnFail: step.stopOnFail !== false,
+      condition: normalizeCondition(step.condition),
+      conditionOk: stepCond.ok,
+      blacklisted: templateBlocked.blocked || resolvedBlocked.blocked,
+      blacklistDetail: templateBlocked.reason ?? resolvedBlocked.reason ?? null,
+      ok: !templateBlocked.blocked && !resolvedBlocked.blocked,
+    };
+  });
+
+  const template = steps[0]?.template ?? normalizeCommand(normalizedJob.command);
+  const resolved = steps[0]?.resolved ?? resolveCommandTemplate(template, actorName, context);
+  const cond = evaluateCondition(normalizedJob.condition);
 
   let triggerReady = true;
   let triggerReason = null;
-  if (job.trigger?.type === "event") {
-    const ready = isEventJobReady(job, job.trigger.event);
+  if (normalizedJob.trigger?.type === "event") {
+    const ready = isEventJobReady(normalizedJob, normalizedJob.trigger.event);
     triggerReady = ready.ok;
     triggerReason = ready.reason ?? null;
   }
 
+  const allStepsOk = steps.every(s => s.ok);
   return {
-    ok: !templateBlocked.blocked && !resolvedBlocked.blocked,
-    jobId: job.id,
-    name: job.name,
+    ok: allStepsOk,
+    jobId: normalizedJob.id,
+    name: normalizedJob.name,
     template,
     resolved,
-    blacklisted: templateBlocked.blocked || resolvedBlocked.blocked,
-    blacklistDetail: templateBlocked.reason ?? resolvedBlocked.reason ?? null,
+    blacklisted: !allStepsOk,
+    blacklistDetail: steps.find(s => s.blacklistDetail)?.blacklistDetail ?? null,
     conditionOk: cond.ok,
-    condition: normalizeCondition(job.condition),
-    trigger: normalizeTrigger(job.trigger),
+    condition: normalizeCondition(normalizedJob.condition),
+    trigger: normalizeTrigger(normalizedJob.trigger),
     triggerReady,
     triggerReason,
-    enabled: Boolean(job.enabled),
-    mode: job.mode,
+    enabled: Boolean(normalizedJob.enabled),
+    mode: normalizedJob.mode,
+    steps,
   };
+}
+
+function isJobGroupEnabled(job) {
+  if (!job?.groupId) return true;
+  const group = findGroup(job.groupId);
+  if (!group) return true; // detached/unknown group -> don't block
+  return Boolean(group.enabled);
 }
 
 function finishJob(job, reason) {
@@ -453,6 +709,7 @@ function finishJob(job, reason) {
   job.endsAtMs = null;
   job.updatedAt = nowMs();
   stopJobRuntime(job.id);
+  runningChains.delete(job.id);
   persist();
   addLog({
     type: "jobFinished",
@@ -466,22 +723,12 @@ function finishJob(job, reason) {
   });
 }
 
-function executeJob(job, context = {}) {
-  if (!job?.enabled) return;
-  const cond = evaluateCondition(job.condition);
-  if (!cond.ok) return { ran: false, reason: "conditionNotMet" };
-
-  if (job.mode === "duration" && typeof job.endsAtMs === "number" && nowMs() >= job.endsAtMs) {
-    finishJob(job, "durationReached");
-    return { ran: false, reason: "durationReached" };
-  }
-
-  const result = runCommandString(job.command, job.createdBy ?? "admin", context);
-  job.runCount = clamp((job.runCount ?? 0) + 1, 0, 1000000);
+function finalizeJobRun(job, chainResult, context = {}) {
+  if (!job) return;
   job.lastRunAt = nowMs();
-  job.lastRunOk = Boolean(result.ok);
-  job.lastRunReason = result.reason ?? null;
-  job.lastResolvedCommand = result.command ?? normalizeCommand(job.command);
+  job.lastRunOk = Boolean(chainResult.ok);
+  job.lastRunReason = chainResult.reason ?? null;
+  job.lastResolvedCommand = chainResult.lastResolvedCommand ?? job.lastResolvedCommand ?? normalizeCommand(job.command);
   job.updatedAt = nowMs();
 
   addLog({
@@ -492,28 +739,229 @@ function executeJob(job, context = {}) {
     actor: job.createdBy ?? "admin",
     jobId: job.id,
     jobName: job.name,
-    command: result.command ?? job.command,
-    template: result.template ?? job.command,
-    ok: result.ok,
-    reason: result.reason ?? null,
-    detail: result.detail ?? result.error ?? null,
+    command: job.command,
+    template: chainResult.lastTemplate ?? job.command,
+    ok: Boolean(chainResult.ok),
+    reason: chainResult.reason ?? null,
+    detail: chainResult.detail ?? null,
   });
 
-  if (job.mode === "count" && job.runCount >= clamp(job.countLimit, 1, CFG.MAX_COUNT)) {
+  if (job.mode === "count" && (job.runCount ?? 0) >= clamp(job.countLimit, 1, CFG.MAX_COUNT)) {
     finishJob(job, "countReached");
-    return { ran: true, ok: result.ok, finished: "countReached", result };
+    return { finished: "countReached" };
   }
   if (job.mode === "duration" && typeof job.endsAtMs === "number" && nowMs() >= job.endsAtMs) {
     finishJob(job, "durationReached");
-    return { ran: true, ok: result.ok, finished: "durationReached", result };
+    return { finished: "durationReached" };
   }
 
   persist();
-  return { ran: true, ok: result.ok, result };
+  return { finished: null };
+}
+
+function runStepChain(jobId, context = {}) {
+  const job = findJob(jobId);
+  if (!job || !job.enabled) {
+    runningChains.delete(jobId);
+    return;
+  }
+  if (runningChains.has(jobId)) return;
+  runningChains.add(jobId);
+
+  const normalized = normalizeJob(job, job);
+  const steps = normalized.steps.length > 0 ? normalized.steps : [normalizeStep({ command: normalized.command }, normalized.command)];
+  const actor = normalized.createdBy ?? "admin";
+  let index = 0;
+  let stoppedReason = null;
+  let anyOk = false;
+  let lastResolvedCommand = normalized.lastResolvedCommand ?? "";
+  let lastTemplate = normalized.command ?? "";
+
+  const finishChain = (ok, reason, detail) => {
+    runningChains.delete(jobId);
+    const current = findJob(jobId);
+    if (!current) return;
+    finalizeJobRun(current, { ok, reason, detail, lastResolvedCommand, lastTemplate }, context);
+  };
+
+  const runNext = () => {
+    try {
+      const current = findJob(jobId);
+      if (!current || !current.enabled) {
+        runningChains.delete(jobId);
+        return;
+      }
+      if (!isJobGroupEnabled(current)) {
+        // Group disabled - skip this chain run quietly
+        runningChains.delete(jobId);
+        return;
+      }
+      if (current.mode === "duration" && typeof current.endsAtMs === "number" && nowMs() >= current.endsAtMs) {
+        runningChains.delete(jobId);
+        finishJob(current, "durationReached");
+        return;
+      }
+
+      if (index >= steps.length) {
+        finishChain(anyOk, stoppedReason, stoppedReason ? `stopped:${stoppedReason}` : `steps:${steps.length}`);
+        return;
+      }
+
+      const step = steps[index];
+      const stepNo = index + 1;
+      const stepLabel = `${stepNo}/${steps.length}`;
+
+      // Step condition
+      const stepCond = evaluateCondition(step.condition);
+      if (!stepCond.ok) {
+        addLog({
+          type: "jobStep",
+          source: "job",
+          trigger: current.trigger?.type ?? "interval",
+          event: context.eventName ?? null,
+          actor,
+          jobId: current.id,
+          jobName: current.name,
+          command: step.command,
+          template: step.command,
+          ok: true,
+          reason: "stepConditionNotMet",
+          detail: `step ${stepLabel} skipped`,
+        });
+        index += 1;
+        // continue immediately (no extra delay)
+        runNext();
+        return;
+      }
+
+      const exec = () => {
+        const live = findJob(jobId);
+        if (!live || !live.enabled) {
+          runningChains.delete(jobId);
+          return;
+        }
+
+        const result = runCommandString(step.command, live.createdBy ?? "admin", context);
+        lastResolvedCommand = result.command ?? normalizeCommand(step.command);
+        lastTemplate = result.template ?? step.command;
+        if (result.ok) anyOk = true;
+
+        addLog({
+          type: "jobStep",
+          source: "job",
+          trigger: live.trigger?.type ?? "interval",
+          event: context.eventName ?? null,
+          actor: live.createdBy ?? "admin",
+          jobId: live.id,
+          jobName: live.name,
+          command: result.command ?? step.command,
+          template: result.template ?? step.command,
+          ok: result.ok,
+          reason: result.reason ?? null,
+          detail: `step ${stepLabel}${result.detail || result.error ? ` | ${result.detail ?? result.error}` : ""}`,
+        });
+
+        if (!result.ok && step.stopOnFail !== false) {
+          stoppedReason = "stepFailed";
+          finishChain(false, "stepFailed", `step ${stepLabel}: ${result.reason ?? "failed"}`);
+          return;
+        }
+
+        index += 1;
+        if (index >= steps.length) {
+          finishChain(anyOk || result.ok, stoppedReason, `steps:${steps.length}`);
+          return;
+        }
+        runNext();
+      };
+
+      const delay = clamp(step.delayTicks ?? 0, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200);
+      if (delay > 0) {
+        scheduleDelay(() => {
+          try { exec(); } catch (e) {
+            console.warn("[CommandAutomation] step timeout exec error:", e);
+            runningChains.delete(jobId);
+          }
+        }, delay);
+      } else {
+        exec();
+      }
+    } catch (error) {
+      console.warn("[CommandAutomation] runStepChain error:", error);
+      runningChains.delete(jobId);
+    }
+  };
+
+  runNext();
+}
+
+function executeJob(job, context = {}) {
+  if (!job?.enabled) return { ran: false, reason: "disabled" };
+  if (!isJobGroupEnabled(job)) return { ran: false, reason: "groupDisabled" };
+  if (runningChains.has(job.id)) return { ran: false, reason: "chainRunning" };
+
+  const cond = evaluateCondition(job.condition);
+  if (!cond.ok) return { ran: false, reason: "conditionNotMet" };
+
+  if (job.mode === "duration" && typeof job.endsAtMs === "number" && nowMs() >= job.endsAtMs) {
+    finishJob(job, "durationReached");
+    return { ran: false, reason: "durationReached" };
+  }
+  if (job.mode === "count" && (job.runCount ?? 0) >= clamp(job.countLimit, 1, CFG.MAX_COUNT)) {
+    finishJob(job, "countReached");
+    return { ran: false, reason: "countReached" };
+  }
+
+  // Count a chain trigger as one run
+  job.runCount = clamp((job.runCount ?? 0) + 1, 0, 1000000);
+  job.updatedAt = nowMs();
+  persist();
+
+  const steps = Array.isArray(job.steps) && job.steps.length > 0 ? job.steps : [{ command: job.command, delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }];
+  if (steps.length <= 1 && clamp(steps[0]?.delayTicks ?? 0, 0, CFG.MAX_STEP_DELAY_TICKS ?? 200) === 0) {
+    // Fast path: single step, no delay - run synchronously for predictable behavior
+    runningChains.add(job.id);
+    try {
+      const step = steps[0];
+      const stepCond = evaluateCondition(step?.condition);
+      if (!stepCond.ok) {
+        runningChains.delete(job.id);
+        finalizeJobRun(job, { ok: true, reason: "stepConditionNotMet", detail: "step 1/1 skipped", lastResolvedCommand: job.lastResolvedCommand, lastTemplate: job.command }, context);
+        return { ran: true, ok: true, reason: "stepConditionNotMet" };
+      }
+      const result = runCommandString(step?.command ?? job.command, job.createdBy ?? "admin", context);
+      addLog({
+        type: "jobStep",
+        source: "job",
+        trigger: job.trigger?.type ?? "interval",
+        event: context.eventName ?? null,
+        actor: job.createdBy ?? "admin",
+        jobId: job.id,
+        jobName: job.name,
+        command: result.command ?? job.command,
+        template: result.template ?? job.command,
+        ok: result.ok,
+        reason: result.reason ?? null,
+        detail: result.detail ?? result.error ?? null,
+      });
+      runningChains.delete(job.id);
+      finalizeJobRun(job, { ok: result.ok, reason: result.reason ?? null, detail: result.detail ?? result.error ?? null, lastResolvedCommand: result.command ?? job.command, lastTemplate: result.template ?? job.command }, context);
+      return { ran: true, ok: result.ok, result };
+    } catch (e) {
+      runningChains.delete(job.id);
+      finalizeJobRun(job, { ok: false, reason: "failed", detail: String(e?.message ?? e), lastResolvedCommand: job.lastResolvedCommand, lastTemplate: job.command }, context);
+      return { ran: true, ok: false, reason: "failed" };
+    }
+  }
+
+  // Multi-step or delayed: async chain
+  runStepChain(job.id, context);
+  return { ran: true, ok: true, pending: true };
 }
 
 function isEventJobReady(job, eventName) {
   if (!job?.enabled) return { ok: false, reason: "disabled" };
+  if (!isJobGroupEnabled(job)) return { ok: false, reason: "groupDisabled" };
   if (job.trigger?.type !== "event") return { ok: false, reason: "notEvent" };
   if (job.trigger?.event !== eventName) return { ok: false, reason: "eventMismatch" };
 
@@ -745,10 +1193,15 @@ export function getCommandJobRuntimeStatus(id) {
   const cond = evaluateCondition(job.condition);
   const trigger = normalizeTrigger(job.trigger);
   const triggerReady = trigger.type === "event" ? isEventJobReady(job, trigger.event).ok : true;
+  const groupEnabled = isJobGroupEnabled(job);
+  const steps = Array.isArray(job.steps) ? job.steps : [];
   return {
     id: job.id,
     enabled: job.enabled,
-    running: trigger.type === "interval" ? runtimeIntervals.has(job.id) : (job.enabled && triggerReady),
+    groupEnabled,
+    groupId: job.groupId ?? null,
+    running: job.enabled && groupEnabled && (trigger.type === "interval" ? runtimeIntervals.has(job.id) : triggerReady),
+    chainRunning: runningChains.has(job.id),
     runCount: job.runCount ?? 0,
     countLimit: job.countLimit,
     endsAtMs: job.endsAtMs,
@@ -756,6 +1209,7 @@ export function getCommandJobRuntimeStatus(id) {
     condition: normalizeCondition(job.condition),
     trigger,
     triggerReady,
+    stepCount: steps.length || 1,
     lastRunAt: job.lastRunAt ?? 0,
     lastRunOk: job.lastRunOk ?? null,
     lastRunReason: job.lastRunReason ?? null,
@@ -766,25 +1220,30 @@ export function getCommandJobRuntimeStatus(id) {
 export function getCommandAutomationDashboard() {
   loadData();
   const jobs = getJobs().map(job => {
-    const status = getCommandJobRuntimeStatus(job.id);
+    const normalized = normalizeJob(job, job);
+    const status = getCommandJobRuntimeStatus(normalized.id);
     let state = "disabled";
-    if (job.enabled) {
+    if (normalized.enabled && status?.groupEnabled !== false) {
       if (status?.lastRunOk === false) state = "failed";
       else if (status?.conditionOk === false) state = "waiting";
       else state = "running";
+    } else if (normalized.enabled && status?.groupEnabled === false) {
+      state = "groupDisabled";
     }
     return {
-      id: job.id,
-      name: job.name,
-      enabled: job.enabled,
+      id: normalized.id,
+      name: normalized.name,
+      enabled: normalized.enabled,
       state,
-      trigger: normalizeTrigger(job.trigger),
-      mode: job.mode,
-      runCount: job.runCount ?? 0,
-      countLimit: job.countLimit,
-      lastRunAt: job.lastRunAt ?? 0,
-      lastRunOk: job.lastRunOk ?? null,
-      lastRunReason: job.lastRunReason ?? null,
+      trigger: normalizeTrigger(normalized.trigger),
+      mode: normalized.mode,
+      groupId: normalized.groupId ?? null,
+      stepCount: Array.isArray(normalized.steps) ? normalized.steps.length : 1,
+      runCount: normalized.runCount ?? 0,
+      countLimit: normalized.countLimit,
+      lastRunAt: normalized.lastRunAt ?? 0,
+      lastRunOk: normalized.lastRunOk ?? null,
+      lastRunReason: normalized.lastRunReason ?? null,
     };
   });
 
@@ -792,7 +1251,7 @@ export function getCommandAutomationDashboard() {
     total: jobs.length,
     running: jobs.filter(j => j.state === "running").length,
     waiting: jobs.filter(j => j.state === "waiting").length,
-    disabled: jobs.filter(j => j.state === "disabled").length,
+    disabled: jobs.filter(j => j.state === "disabled" || j.state === "groupDisabled").length,
     failed: jobs.filter(j => j.state === "failed").length,
     jobs,
   };
@@ -802,9 +1261,11 @@ export function formatJobStatusLine(job) {
   const status = getCommandJobRuntimeStatus(job.id);
   if (!status) return "";
   const parts = [];
-  parts.push(status.enabled ? "ON" : "OFF");
+  if (status.groupEnabled === false) parts.push("GROUP OFF");
+  else parts.push(status.enabled ? "ON" : "OFF");
   if (status.trigger?.type === "event") parts.push(`evt:${status.trigger.event}`);
   else parts.push(`${clamp(job.intervalTicks, CFG.MIN_INTERVAL_TICKS, CFG.MAX_INTERVAL_TICKS)}t`);
+  if ((status.stepCount ?? 1) > 1) parts.push(`${status.stepCount}st`);
   if (job.mode === "count") parts.push(`${status.runCount}/${clamp(job.countLimit, 1, CFG.MAX_COUNT)}`);
   if (job.mode === "duration") {
     const remain = typeof job.endsAtMs === "number" ? Math.max(0, Math.ceil((job.endsAtMs - nowMs()) / 1000)) : clamp(job.durationSeconds, 1, CFG.MAX_DURATION_SECONDS);

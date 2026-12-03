@@ -1,8 +1,8 @@
 // =========================
 // commandAutomationConfig.js
 // ค่าตั้งค่าระบบ Command Automation ของ Admin
-// ครอบคลุม: งานรันซ้ำหลายรายการ, preset/macro, เงื่อนไขก่อนรัน,
-// log & safety guard, และโหมดรันตามจำนวนครั้ง/เวลา
+// ครอบคลุม: งานรันซ้ำหลายรายการ, กลุ่มงาน, step chain, preset/macro,
+// เงื่อนไขก่อนรัน, log & safety guard, และโหมดรันตามจำนวนครั้ง/เวลา
 // =========================
 
 export const COMMAND_AUTOMATION_CONFIG = {
@@ -11,11 +11,14 @@ export const COMMAND_AUTOMATION_CONFIG = {
 
   // ขีดจำกัดข้อมูล (กัน dynamic property โตเกินและกัน UI ล้น)
   MAX_JOBS: 20,
+  MAX_GROUPS: 10,
   MAX_PRESETS: 20,
   MAX_PRESET_COMMANDS: 10,
   MAX_LOGS: 100,
   MAX_NAME_LENGTH: 32,
   MAX_COMMAND_LENGTH: 256,
+  MAX_STEPS: 5,
+  MAX_STEP_DELAY_TICKS: 200,
 
   // ช่วงเวลา interval ของงานรันซ้ำ
   MIN_INTERVAL_TICKS: 10,
