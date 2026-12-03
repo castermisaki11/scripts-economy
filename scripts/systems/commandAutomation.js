@@ -1564,7 +1564,7 @@ const BUILT_IN_TEMPLATES = [
       jobs: [
         { name: "Kill Items", command: "kill @e[type=item]", steps: [{ command: "kill @e[type=item]", delayTicks: 0, condition: { type: "itemCountGt", value: 100 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "itemCountGt", value: 100 }, trigger: { type: "interval" } },
       ],
-      presets: [{ name: "Anti-Lag Burst", confirmRequired: true, commands: [{ command: "kill @e[type=item]" }, { command: "say [AntiLag] cleared items" }] }],
+      presets: [{ name: "Anti-Lag Burst", confirmRequired: true, commands: [{ command: "kill @e[type=item]" }, { command: "say AntiLag cleared items" }] }],
     },
   },
   {
