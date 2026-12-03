@@ -33,13 +33,13 @@ function clamp(n, min, max) {
 
 function scheduleDelay(fn, ticks) {
   const delay = Math.max(0, Math.floor(Number(ticks) || 0));
-  if (typeof system.runTimeout === "function") return system.runTimeout(fn, delay);
-  // Fallback for stubs/environments without runTimeout: approximate delay with runInterval.
   if (delay <= 0) {
-    if (typeof system.run === "function") { system.run(fn); return 0; }
+    // Execute immediately for delay 0; safer across stubs where system.run* may be no-op proxies.
     fn();
     return 0;
   }
+  if (typeof system.runTimeout === "function") return system.runTimeout(fn, delay);
+  // Fallback for stubs/environments without runTimeout: approximate delay with runInterval.
   if (typeof system.runInterval === "function" && typeof system.clearRun === "function") {
     let elapsed = 0;
     const id = system.runInterval(() => {
@@ -51,7 +51,6 @@ function scheduleDelay(fn, ticks) {
     }, 1);
     return id;
   }
-  if (typeof system.run === "function") { system.run(fn); return 0; }
   fn();
   return 0;
 }
