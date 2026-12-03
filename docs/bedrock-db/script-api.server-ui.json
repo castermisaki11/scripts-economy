@@ -1,0 +1,87 @@
+{
+  "meta": {
+    "fetchedAt": "2026-12-03",
+    "module": "@minecraft/server-ui",
+    "projectVersion": "2.1.0",
+    "docsManifestVersionShown": "2.3.0",
+    "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/minecraft-server-ui?view=minecraft-bedrock-stable",
+    "note": "Verify method signatures against project version before using newer options."
+  },
+  "classes": {
+    "ActionFormData": {
+      "description": "Simple button-based form.",
+      "methods": [
+        { "name": "constructor", "signature": "new ActionFormData()", "returns": "ActionFormData" },
+        { "name": "title", "signature": "title(titleText: RawMessage | string): ActionFormData", "returns": "ActionFormData" },
+        { "name": "body", "signature": "body(bodyText: RawMessage | string): ActionFormData", "returns": "ActionFormData" },
+        { "name": "button", "signature": "button(text: RawMessage | string, iconPath?: string): ActionFormData", "returns": "ActionFormData" },
+        { "name": "divider", "signature": "divider(): ActionFormData", "returns": "ActionFormData" },
+        { "name": "header", "signature": "header(text: RawMessage | string): ActionFormData", "returns": "ActionFormData" },
+        { "name": "label", "signature": "label(text: RawMessage | string): ActionFormData", "returns": "ActionFormData" },
+        { "name": "show", "signature": "show(player: Player): Promise<ActionFormResponse>", "returns": "Promise<ActionFormResponse>", "notes": ["Cannot be called in restricted-execution mode", "May throw EngineError, InvalidEntityError, RawMessageError"] }
+      ],
+      "response": {
+        "ActionFormResponse": {
+          "fields": [
+            "canceled: boolean",
+            "cancelationReason?: FormCancelationReason",
+            "selection?: number"
+          ]
+        }
+      },
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/actionformdata?view=minecraft-bedrock-stable"
+    },
+    "MessageFormData": {
+      "description": "Simple two-button modal dialog.",
+      "methods": [
+        { "name": "constructor", "signature": "new MessageFormData()", "returns": "MessageFormData" },
+        { "name": "title", "signature": "title(titleText: RawMessage | string): MessageFormData", "returns": "MessageFormData" },
+        { "name": "body", "signature": "body(bodyText: RawMessage | string): MessageFormData", "returns": "MessageFormData" },
+        { "name": "button1", "signature": "button1(text: RawMessage | string): MessageFormData", "returns": "MessageFormData" },
+        { "name": "button2", "signature": "button2(text: RawMessage | string): MessageFormData", "returns": "MessageFormData" },
+        { "name": "show", "signature": "show(player: Player): Promise<MessageFormResponse>", "returns": "Promise<MessageFormResponse>", "notes": ["Cannot be called in restricted-execution mode", "May throw EngineError, InvalidEntityError, RawMessageError"] }
+      ],
+      "response": {
+        "MessageFormResponse": {
+          "fields": [
+            "canceled: boolean",
+            "cancelationReason?: FormCancelationReason",
+            "selection?: number (0 = button1, 1 = button2)"
+          ]
+        }
+      },
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/messageformdata?view=minecraft-bedrock-stable"
+    },
+    "ModalFormData": {
+      "description": "Fully customizable form with inputs.",
+      "methods": [
+        { "name": "constructor", "signature": "new ModalFormData()", "returns": "ModalFormData" },
+        { "name": "title", "signature": "title(titleText: RawMessage | string): ModalFormData", "returns": "ModalFormData" },
+        { "name": "textField", "signature": "textField(label: RawMessage | string, placeholderText: RawMessage | string, textFieldOptions?: ModalFormDataTextFieldOptions): ModalFormData", "returns": "ModalFormData" },
+        { "name": "dropdown", "signature": "dropdown(label: RawMessage | string, items: (RawMessage | string)[], dropdownOptions?: ModalFormDataDropdownOptions): ModalFormData", "returns": "ModalFormData" },
+        { "name": "slider", "signature": "slider(label: RawMessage | string, minimumValue: number, maximumValue: number, sliderOptions?: ModalFormDataSliderOptions): ModalFormData", "returns": "ModalFormData" },
+        { "name": "toggle", "signature": "toggle(label: RawMessage | string, toggleOptions?: ModalFormDataToggleOptions): ModalFormData", "returns": "ModalFormData" },
+        { "name": "header", "signature": "header(text: RawMessage | string): ModalFormData", "returns": "ModalFormData" },
+        { "name": "label", "signature": "label(text: RawMessage | string): ModalFormData", "returns": "ModalFormData" },
+        { "name": "divider", "signature": "divider(): ModalFormData", "returns": "ModalFormData" },
+        { "name": "submitButton", "signature": "submitButton(submitButtonText: RawMessage | string): ModalFormData", "returns": "ModalFormData" },
+        { "name": "show", "signature": "show(player: Player): Promise<ModalFormResponse>", "returns": "Promise<ModalFormResponse>", "notes": ["Cannot be called in restricted-execution mode", "May throw EngineError, InvalidEntityError, RawMessageError"] }
+      ],
+      "response": {
+        "ModalFormResponse": {
+          "fields": [
+            "canceled: boolean",
+            "cancelationReason?: FormCancelationReason",
+            "formValues?: (boolean | number | string | undefined)[]"
+          ],
+          "note": "formValues order matches the order controls were added."
+        }
+      },
+      "versionNotes": [
+        "Docs show 2.x options-style signatures (dropdownOptions/sliderOptions/toggleOptions/textFieldOptions).",
+        "Older 1.x signatures used defaultValueIndex/defaultValue/valueStep positional args; confirm against project @minecraft/server-ui 2.1.0."
+      ],
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/modalformdata?view=minecraft-bedrock-stable"
+    }
+  }
+}

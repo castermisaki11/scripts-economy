@@ -1,0 +1,69 @@
+{
+  "fetchedAt": "2026-12-03",
+  "project": {
+    "manifestFormat": 2,
+    "minecraftServer": "2.9.0",
+    "minecraftServerUi": "2.1.0"
+  },
+  "sources": [
+    {
+      "name": "Script API Reference Landing",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "@minecraft/server Module",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/minecraft-server?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "@minecraft/server.System",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/system?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "@minecraft/server-ui Module",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/minecraft-server-ui?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "@minecraft/server-ui.ActionFormData",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/actionformdata?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "@minecraft/server-ui.MessageFormData",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/messageformdata?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "@minecraft/server-ui.ModalFormData",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/modalformdata?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "Commands List",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "title Command",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/title?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "titleraw Command",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/commands/commands/titleraw?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    },
+    {
+      "name": "Popular Commands",
+      "url": "https://learn.microsoft.com/en-us/minecraft/creator/documents/commandspopularcommands?view=minecraft-bedrock-stable",
+      "type": "official-doc"
+    }
+  ],
+  "notes": [
+    "Microsoft Learn pages may show newer module versions than this project uses.",
+    "Always verify API availability against manifest versions in this repo."
+  ]
+}
