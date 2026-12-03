@@ -38,6 +38,7 @@ import {
   exportCommandAutomation,
   importCommandAutomation,
   getCommandAutomationTemplates,
+  getCommandAutomationTemplateCategories,
   applyCommandTemplate,
 } from "../../systems/commandAutomation";
 
@@ -49,6 +50,7 @@ const CONDITION_LABEL_KEYS = {
   isNight: "cmdauto.condition.isNight",
   entityCountGt: "cmdauto.condition.entityCountGt",
   itemCountGt: "cmdauto.condition.itemCountGt",
+  xpOrbCountGt: "cmdauto.condition.xpOrbCountGt",
 };
 
 const MODE_LABEL_KEYS = {
@@ -1172,14 +1174,21 @@ export class CommandAutomationUI {
 
   showTemplatesMenu(player) {
     if (!player?.isValid) return;
+    const categories = getCommandAutomationTemplateCategories();
     const templates = getCommandAutomationTemplates();
+    const countByCat = new Map();
+    for (const tpl of templates) {
+      const cat = tpl.category ?? "other";
+      countByCat.set(cat, (countByCat.get(cat) ?? 0) + 1);
+    }
+
     const items = [
       { id: "__export__", labelKey: "cmdauto.exportButton", icon: "textures/items/paper" },
       { id: "__import__", labelKey: "cmdauto.importButton", icon: "textures/items/book_writable" },
-      ...templates.map(tpl => ({
-        id: tpl.id,
-        labelKey: "cmdauto.templateItem",
-        labelVars: { name: t(tpl.nameKey) },
+      ...categories.map((cat) => ({
+        id: `__cat__:${cat.id}`,
+        labelKey: "cmdauto.templateCategoryItem",
+        labelVars: { name: t(cat.nameKey), count: countByCat.get(cat.id) ?? 0 },
         icon: "textures/items/book_normal",
       })),
     ];
@@ -1197,7 +1206,38 @@ export class CommandAutomationUI {
           NavigationManager.push(player, () => this.showTemplatesMenu(player));
           return this.showImportMenu(player);
         }
+        const rawId = String(item.id);
+        if (rawId.startsWith("__cat__:")) {
+          const catId = rawId.slice("__cat__:".length);
+          NavigationManager.push(player, () => this.showTemplatesMenu(player));
+          return this.showTemplateCategoryMenu(player, catId);
+        }
         NavigationManager.push(player, () => this.showTemplatesMenu(player));
+        return this.showTemplateDetail(player, rawId);
+      },
+    });
+  }
+
+  showTemplateCategoryMenu(player, categoryId) {
+    if (!player?.isValid) return;
+    const categories = getCommandAutomationTemplateCategories();
+    const cat = categories.find((c) => c.id === categoryId);
+    const templates = getCommandAutomationTemplates().filter((tpl) => (tpl.category ?? "other") === categoryId);
+    const items = templates.map((tpl) => ({
+      id: tpl.id,
+      labelKey: "cmdauto.templateItem",
+      labelVars: { name: t(tpl.nameKey) },
+      icon: "textures/items/book_writable",
+    }));
+
+    return createListMenu(player, {
+      titleKey: "cmdauto.templateCategoryTitle",
+      titleVars: { category: t(cat?.nameKey ?? "cmdauto.tplCat.other") },
+      bodyKey: "cmdauto.templateCategoryBody",
+      bodyVars: { category: t(cat?.nameKey ?? "cmdauto.tplCat.other"), count: templates.length },
+      items,
+      onSelect: (item) => {
+        NavigationManager.push(player, () => this.showTemplateCategoryMenu(player, categoryId));
         return this.showTemplateDetail(player, String(item.id));
       },
     });

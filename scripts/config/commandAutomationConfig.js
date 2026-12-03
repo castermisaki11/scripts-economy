@@ -47,6 +47,7 @@ export const COMMAND_AUTOMATION_CONFIG = {
     "isNight",
     "entityCountGt",
     "itemCountGt",
+    "xpOrbCountGt",
   ],
 
   // Scope / Targeting (Idea 2)

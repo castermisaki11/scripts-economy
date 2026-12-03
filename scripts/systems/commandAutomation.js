@@ -535,7 +535,12 @@ function countEntitiesByType(type) {
   for (const dimId of ["overworld", "nether", "the_end"]) {
     try {
       const dim = world.getDimension(dimId);
-      const entities = dim.getEntities(type === "item" ? { type: "minecraft:item" } : undefined);
+      const query = type === "item"
+        ? { type: "minecraft:item" }
+        : type === "xp_orb"
+          ? { type: "minecraft:xp_orb" }
+          : undefined;
+      const entities = dim.getEntities(query);
       total += entities.length;
     } catch {}
   }
@@ -559,6 +564,10 @@ export function evaluateCondition(condition) {
     }
     case "itemCountGt": {
       const count = countEntitiesByType("item");
+      return { ok: count > cond.value, actual: count, expected: cond.value };
+    }
+    case "xpOrbCountGt": {
+      const count = countEntitiesByType("xp_orb");
       return { ok: count > cond.value, actual: count, expected: cond.value };
     }
     default:
@@ -1569,64 +1578,215 @@ export function importCommandAutomation(payload, options = {}) {
   };
 }
 
+const TEMPLATE_CATEGORIES = [
+  { id: "cleanup", nameKey: "cmdauto.tplCat.cleanup" },
+  { id: "events", nameKey: "cmdauto.tplCat.events" },
+  { id: "world", nameKey: "cmdauto.tplCat.world" },
+  { id: "announce", nameKey: "cmdauto.tplCat.announce" },
+  { id: "presets", nameKey: "cmdauto.tplCat.presets" },
+];
+
 const BUILT_IN_TEMPLATES = [
   {
-    id: "tpl_daily_reset",
-    nameKey: "cmdauto.tpl.dailyReset.name",
-    descKey: "cmdauto.tpl.dailyReset.desc",
-    payload: {
-      schemaVersion: 1, type: "commandAutomation",
-      groups: [{ name: "Daily Reset", enabled: false }],
-      jobs: [
-        { name: "Daylight Morning", command: "time set day", steps: [{ command: "time set day", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" } },
-        { name: "Clear Weather", command: "weather clear", steps: [{ command: "weather clear", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" } },
-      ],
-      presets: [],
-    },
-  },
-  {
     id: "tpl_antilag",
+    category: "cleanup",
     nameKey: "cmdauto.tpl.antilag.name",
     descKey: "cmdauto.tpl.antilag.desc",
     payload: {
       schemaVersion: 1, type: "commandAutomation",
-      groups: [{ name: "Anti-Lag", enabled: false }],
+      groups: [{ name: "Cleanup", enabled: false }],
       jobs: [
         {
-          name: "Kill Items",
+          name: "Item Cleanup",
           command: "kill @e[type=item]",
           steps: [
             { command: "kill @e[type=item]", delayTicks: 0, condition: { type: "itemCountGt", value: 100 }, stopOnFail: true },
-            { command: "title @a actionbar §l§e✦ AntiLag §r§fเคลียร์ไอเทมตกพื้นแล้ว §a✓", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: false },
+            { command: "title @a actionbar §l§e✦ Cleanup §r§fเคลียร์ไอเทมตกพื้นแล้ว §a✓", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: false },
           ],
           groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "itemCountGt", value: 100 }, trigger: { type: "interval" },
         },
+        {
+          name: "XP Orb Cleanup",
+          command: "kill @e[type=xp_orb]",
+          steps: [
+            { command: "kill @e[type=xp_orb]", delayTicks: 0, condition: { type: "xpOrbCountGt", value: 50 }, stopOnFail: true },
+            { command: "title @a actionbar §l§b✦ Cleanup §r§fเคลียร์ลูกแก้ว XP แล้ว §a✓", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: false },
+          ],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 400, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "xpOrbCountGt", value: 50 }, trigger: { type: "interval" },
+        },
       ],
-      presets: [{ name: "Anti-Lag Burst", confirmRequired: true, commands: [{ command: "kill @e[type=item]" }, { command: "title @a actionbar §l§e✦ AntiLag §r§fเคลียร์ไอเทมตกพื้นแล้ว §a✓" }] }],
+      presets: [
+        { name: "Clear Items", confirmRequired: true, commands: [{ command: "kill @e[type=item]" }, { command: "title @a actionbar §l§e✦ Cleanup §r§fเคลียร์ไอเทมตกพื้นแล้ว §a✓" }] },
+        { name: "Clear XP Orbs", confirmRequired: true, commands: [{ command: "kill @e[type=xp_orb]" }, { command: "title @a actionbar §l§b✦ Cleanup §r§fเคลียร์ลูกแก้ว XP แล้ว §a✓" }] },
+        { name: "Clear Ground Combo", confirmRequired: true, commands: [{ command: "kill @e[type=item]" }, { command: "kill @e[type=xp_orb]" }, { command: "title @a actionbar §l§a✦ Cleanup §r§fเคลียร์ของตกพื้นทั้งหมดแล้ว §a✓" }] },
+      ],
     },
   },
   {
     id: "tpl_event_welcome",
+    category: "events",
     nameKey: "cmdauto.tpl.eventWelcome.name",
     descKey: "cmdauto.tpl.eventWelcome.desc",
     payload: {
       schemaVersion: 1, type: "commandAutomation",
-      groups: [{ name: "Welcome", enabled: false }],
+      groups: [{ name: "Player Events", enabled: false }],
       jobs: [
-        { name: "Welcome Player", command: "say ยินดีต้อนรับ {player}!", steps: [{ command: "say ยินดีต้อนรับ {player}!", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }], groupId: "__g0__", scope: { type: "global" }, intervalTicks: 20, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "event", event: "playerJoin", cooldownSeconds: 5 } },
+        {
+          name: "Join Welcome",
+          command: "title @a actionbar §l§a✦ ยินดีต้อนรับ §r§f{player} §7เข้าสู่เซิร์ฟเวอร์!",
+          steps: [{ command: "title @a actionbar §l§a✦ ยินดีต้อนรับ §r§f{player} §7เข้าสู่เซิร์ฟเวอร์!", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 20, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "event", event: "playerJoin", cooldownSeconds: 5 },
+        },
+        {
+          name: "Level Up Celebrate",
+          command: "title @a actionbar §l§e✦ ยินดีด้วย §r§f{player} §7เลเวลอัพแล้ว!",
+          steps: [{ command: "title @a actionbar §l§e✦ ยินดีด้วย §r§f{player} §7เลเวลอัพแล้ว!", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 20, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "event", event: "playerLevelUp", cooldownSeconds: 3 },
+        },
+        {
+          name: "Quest Complete",
+          command: "title @a actionbar §l§d✦ เควสสำเร็จ §r§f{player} §7ทำเควสเสร็จแล้ว!",
+          steps: [{ command: "title @a actionbar §l§d✦ เควสสำเร็จ §r§f{player} §7ทำเควสเสร็จแล้ว!", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 20, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "event", event: "questComplete", cooldownSeconds: 3 },
+        },
+        {
+          name: "Boss Kill Announce",
+          command: "title @a actionbar §l§c✦ Boss Down §r§f{player} §7กำจัดบอสสำเร็จ!",
+          steps: [{ command: "title @a actionbar §l§c✦ Boss Down §r§f{player} §7กำจัดบอสสำเร็จ!", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 20, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "event", event: "bossKill", cooldownSeconds: 5 },
+        },
       ],
       presets: [],
+    },
+  },
+  {
+    id: "tpl_daily_reset",
+    category: "world",
+    nameKey: "cmdauto.tpl.dailyReset.name",
+    descKey: "cmdauto.tpl.dailyReset.desc",
+    payload: {
+      schemaVersion: 1, type: "commandAutomation",
+      groups: [{ name: "World Care", enabled: false }],
+      jobs: [
+        {
+          name: "Morning Reset",
+          command: "time set day",
+          steps: [
+            { command: "time set day", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: false },
+            { command: "weather clear", delayTicks: 20, condition: { type: "none", value: 0 }, stopOnFail: false },
+            { command: "title @a actionbar §l§e✦ World §r§fรีเซ็ตเวลาเช้าและเคลียร์อากาศแล้ว §a✓", delayTicks: 20, condition: { type: "none", value: 0 }, stopOnFail: false },
+          ],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 6000, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" },
+        },
+        {
+          name: "Weather Guard",
+          command: "weather clear",
+          steps: [{ command: "weather clear", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 6000, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" },
+        },
+        {
+          name: "Night Alert",
+          command: "title @a actionbar §l§6✦ Night §r§fตอนนี้เป็นกลางคืน ระวังมอนสเตอร์!",
+          steps: [{ command: "title @a actionbar §l§6✦ Night §r§fตอนนี้เป็นกลางคืน ระวังมอนสเตอร์!", delayTicks: 0, condition: { type: "isNight", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 1200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "isNight", value: 0 }, trigger: { type: "interval" },
+        },
+      ],
+      presets: [
+        { name: "Day + Clear Weather", confirmRequired: true, commands: [{ command: "time set day" }, { command: "weather clear" }, { command: "title @a actionbar §l§e✦ World §r§fตั้งเวลาเช้าและเคลียร์อากาศแล้ว §a✓" }] },
+      ],
+    },
+  },
+  {
+    id: "tpl_daytime_keeper",
+    category: "world",
+    nameKey: "cmdauto.tpl.daytimeKeeper.name",
+    descKey: "cmdauto.tpl.daytimeKeeper.desc",
+    payload: {
+      schemaVersion: 1, type: "commandAutomation",
+      groups: [{ name: "Daytime Keeper", enabled: false }],
+      jobs: [
+        {
+          name: "Keep Daytime",
+          command: "time set day",
+          steps: [
+            { command: "time set day", delayTicks: 0, condition: { type: "isNight", value: 0 }, stopOnFail: true },
+            { command: "title @a actionbar §l§e✦ Daytime §r§fบังคับกลับเป็นกลางวันแล้ว", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: false },
+          ],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 200, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "isNight", value: 0 }, trigger: { type: "interval" },
+        },
+      ],
+      presets: [],
+    },
+  },
+  {
+    id: "tpl_announce_pack",
+    category: "announce",
+    nameKey: "cmdauto.tpl.announcePack.name",
+    descKey: "cmdauto.tpl.announcePack.desc",
+    payload: {
+      schemaVersion: 1, type: "commandAutomation",
+      groups: [{ name: "Announcements", enabled: false }],
+      jobs: [
+        {
+          name: "Server Tip 1",
+          command: "title @a actionbar §l§b✦ Tip §r§fใช้ /prakan:menu เพื่อเปิดเมนูหลักของเซิร์ฟเวอร์",
+          steps: [{ command: "title @a actionbar §l§b✦ Tip §r§fใช้ /prakan:menu เพื่อเปิดเมนูหลักของเซิร์ฟเวอร์", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 6000, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" },
+        },
+        {
+          name: "Server Tip 2",
+          command: "title @a actionbar §l§b✦ Tip §r§fอย่าลืมรับเควสและเช็คตลาดผู้เล่นเป็นประจำ",
+          steps: [{ command: "title @a actionbar §l§b✦ Tip §r§fอย่าลืมรับเควสและเช็คตลาดผู้เล่นเป็นประจำ", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 9000, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" },
+        },
+        {
+          name: "Rules Reminder",
+          command: "title @a actionbar §l§e✦ Rules §r§fเล่นสุภาพ เคารพผู้เล่นอื่น และสนุกกับเซิร์ฟเวอร์",
+          steps: [{ command: "title @a actionbar §l§e✦ Rules §r§fเล่นสุภาพ เคารพผู้เล่นอื่น และสนุกกับเซิร์ฟเวอร์", delayTicks: 0, condition: { type: "none", value: 0 }, stopOnFail: true }],
+          groupId: "__g0__", scope: { type: "global" }, intervalTicks: 12000, enabled: false, mode: "forever", countLimit: 10, durationSeconds: 60, condition: { type: "none", value: 0 }, trigger: { type: "interval" },
+        },
+      ],
+      presets: [],
+    },
+  },
+  {
+    id: "tpl_admin_presets_pack",
+    category: "presets",
+    nameKey: "cmdauto.tpl.adminPresetsPack.name",
+    descKey: "cmdauto.tpl.adminPresetsPack.desc",
+    payload: {
+      schemaVersion: 1, type: "commandAutomation",
+      groups: [],
+      jobs: [],
+      presets: [
+        { name: "Day + Clear", confirmRequired: true, commands: [{ command: "time set day" }, { command: "weather clear" }, { command: "title @a actionbar §l§e✦ Admin §r§fตั้งเวลาเช้าและเคลียร์อากาศแล้ว §a✓" }] },
+        { name: "Set Night", confirmRequired: true, commands: [{ command: "time set night" }, { command: "title @a actionbar §l§6✦ Admin §r§fตั้งเวลาเป็นกลางคืนแล้ว" }] },
+        { name: "Clear Dropped Items", confirmRequired: true, commands: [{ command: "kill @e[type=item]" }, { command: "title @a actionbar §l§e✦ Admin §r§fเคลียร์ไอเทมตกพื้นแล้ว §a✓" }] },
+        { name: "Clear XP Orbs", confirmRequired: true, commands: [{ command: "kill @e[type=xp_orb]" }, { command: "title @a actionbar §l§b✦ Admin §r§fเคลียร์ลูกแก้ว XP แล้ว §a✓" }] },
+        { name: "Weather Rain", confirmRequired: true, commands: [{ command: "weather rain" }, { command: "title @a actionbar §l§9✦ Admin §r§fเปลี่ยนอากาศเป็นฝนแล้ว" }] },
+        { name: "Maintenance Notice", confirmRequired: true, commands: [{ command: "title @a actionbar §l§c✦ Notice §r§fเซิร์ฟเวอร์จะมีการปรับปรุงในไม่ช้า โปรดเตรียมตัว" }] },
+      ],
     },
   },
 ];
 
 export function getCommandAutomationTemplates() {
-  return BUILT_IN_TEMPLATES.map(t => ({ id: t.id, nameKey: t.nameKey, descKey: t.descKey }));
+  return BUILT_IN_TEMPLATES.map((t) => ({
+    id: t.id,
+    category: t.category ?? "other",
+    categoryKey: TEMPLATE_CATEGORIES.find((c) => c.id === (t.category ?? "other"))?.nameKey ?? "cmdauto.tplCat.other",
+    nameKey: t.nameKey,
+    descKey: t.descKey,
+  }));
+}
+
+export function getCommandAutomationTemplateCategories() {
+  return TEMPLATE_CATEGORIES.map((c) => ({ ...c }));
 }
 
 export function applyCommandTemplate(templateId, options = {}) {
   loadData();
-  const tpl = BUILT_IN_TEMPLATES.find(t => t.id === templateId);
+  const tpl = BUILT_IN_TEMPLATES.find((t) => t.id === templateId);
   if (!tpl) return { ok: false, reason: "notFound" };
   const actor = safeString(options.actor ?? "admin", 32) || "admin";
 
