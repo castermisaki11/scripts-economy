@@ -24,6 +24,7 @@
     { "name": "EntityEquippableComponent", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/entityequippablecomponent?view=minecraft-bedrock-stable", "type": "official-doc" },
     { "name": "EquipmentSlot", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/equipmentslot?view=minecraft-bedrock-stable", "type": "official-doc" },
     { "name": "GameMode", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/gamemode?view=minecraft-bedrock-stable", "type": "official-doc" },
+    { "name": "ScreenDisplay", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/screendisplay?view=minecraft-bedrock-stable", "type": "official-doc" },
     { "name": "@minecraft/server-ui Module", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/minecraft-server-ui?view=minecraft-bedrock-stable", "type": "official-doc" },
     { "name": "ActionFormData", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/actionformdata?view=minecraft-bedrock-stable", "type": "official-doc" },
     { "name": "MessageFormData", "url": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server-ui/messageformdata?view=minecraft-bedrock-stable", "type": "official-doc" },

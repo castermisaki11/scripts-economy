@@ -299,6 +299,23 @@
         { "name": "removeObjective", "signature": "removeObjective(objectiveId: ScoreboardObjective | string): boolean" },
         { "name": "setObjectiveAtDisplaySlot", "signature": "setObjectiveAtDisplaySlot(displaySlotId: DisplaySlotId, objectiveDisplaySetting: ScoreboardObjectiveDisplayOptions): ScoreboardObjective | undefined" }
       ]
+    },
+    "ScreenDisplay": {
+      "source": "https://learn.microsoft.com/en-us/minecraft/creator/scriptapi/minecraft/server/screendisplay?view=minecraft-bedrock-stable",
+      "description": "Controls UI elements on a player's screen (title, subtitle, actionbar, HUD visibility). Access via player.onScreenDisplay.",
+      "properties": [
+        { "name": "isValid", "type": "boolean", "readonly": true }
+      ],
+      "methods": [
+        { "name": "setActionBar", "signature": "setActionBar(text: (RawMessage | string)[] | RawMessage | string): void", "notes": ["Action bar shows above hotbar; can't be called in restricted-execution mode; throws InvalidEntityError, RawMessageError"] },
+        { "name": "setTitle", "signature": "setTitle(title: (RawMessage | string)[] | RawMessage | string, options?: TitleDisplayOptions): void", "notes": ["TitleDisplayOptions: subtitle, fadeInDuration, stayDuration, fadeOutDuration"] },
+        { "name": "updateSubtitle", "signature": "updateSubtitle(subtitle: (RawMessage | string)[] | RawMessage | string): void" },
+        { "name": "setHudVisibility", "signature": "setHudVisibility(visible: HudVisibility, hudElements?: HudElement[]): void" },
+        { "name": "hideAllExcept", "signature": "hideAllExcept(hudElements?: HudElement[]): void" },
+        { "name": "getHiddenHudElements", "signature": "getHiddenHudElements(): HudElement[]" },
+        { "name": "isForcedHidden", "signature": "isForcedHidden(hudElement: HudElement): boolean" },
+        { "name": "resetHudElementsVisibility", "signature": "resetHudElementsVisibility(): void" }
+      ]
     }
   }
 }

@@ -632,6 +632,29 @@ function getCommandDimension(playerName) {
   try { return world.getDimension("overworld"); } catch { return null; }
 }
 
+function runActionBarScriptApi(targetSelector, text, context = {}) {
+  const msg = String(text ?? "").trim();
+  if (!msg) return { ok: false, reason: "emptyActionBar" };
+
+  const selector = String(targetSelector ?? "").trim().toLowerCase();
+  let targets = [];
+  if (selector === "@a" || selector === "@a[]") {
+    targets = [...world.getPlayers()].filter((p) => p?.isValid);
+  } else if (selector === "@s" || selector === "@p") {
+    const actor = [...world.getPlayers()].find((p) => p?.name === context.actorName || p?.name === context.playerName);
+    targets = actor?.isValid ? [actor] : [];
+  } else {
+    const byName = [...world.getPlayers()].find((p) => p?.isValid && p.name.toLowerCase() === selector.toLowerCase());
+    targets = byName ? [byName] : [];
+  }
+
+  if (targets.length === 0) return { ok: false, reason: "noTarget", command: `actionbar ${selector} ${msg}` };
+  for (const p of targets) {
+    try { p.onScreenDisplay.setActionBar(msg); } catch { /* skip invalid player */ }
+  }
+  return { ok: true, command: `actionbar ${selector} ${msg}`, via: "scriptApi", targetCount: targets.length };
+}
+
 function runCommandString(command, actorName = "admin", context = {}) {
   const template = normalizeCommand(command);
   if (!template) return { ok: false, reason: "emptyCommand" };
@@ -644,6 +667,13 @@ function runCommandString(command, actorName = "admin", context = {}) {
 
   const blocked = isCommandBlacklisted(cmd);
   if (blocked.blocked) return { ok: false, reason: "blacklisted", detail: blocked.reason, template, command: cmd };
+
+  // ใช้ Script API สำหรับ actionbar แทนคำสั่ง /title ... actionbar (เสถียรกว่าใน automation)
+  const actionbarMatch = cmd.match(/^title\s+(\S+)\s+actionbar\s+([\s\S]+)$/i);
+  if (actionbarMatch) {
+    const res = runActionBarScriptApi(actionbarMatch[1], actionbarMatch[2], { ...context, actorName });
+    return { ...res, template };
+  }
 
   try {
     const dim = getDimensionSafe(context.preferredDimensionId) ?? getCommandDimension(actorName);
