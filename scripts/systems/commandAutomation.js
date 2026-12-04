@@ -351,11 +351,18 @@ function normalizeJob(input, existing = null) {
     endsAtMs: typeof existing?.endsAtMs === "number" ? existing.endsAtMs : null,
     condition: normalizeCondition(input?.condition ?? existing?.condition),
     trigger,
+    autoDisableOnFailStreak: clamp(input?.autoDisableOnFailStreak ?? existing?.autoDisableOnFailStreak ?? CFG.DEFAULT_AUTO_DISABLE_FAIL_STREAK ?? 0, 0, CFG.MAX_AUTO_DISABLE_FAIL_STREAK ?? 20),
+    notifyOnRun: Boolean(input?.notifyOnRun ?? existing?.notifyOnRun ?? CFG.EVENT_NOTIFY_DEFAULT ?? false),
     lastTriggeredAt: typeof existing?.lastTriggeredAt === "number" ? existing.lastTriggeredAt : 0,
     lastRunAt: typeof existing?.lastRunAt === "number" ? existing.lastRunAt : 0,
     lastRunOk: typeof existing?.lastRunOk === "boolean" ? existing.lastRunOk : null,
     lastRunReason: safeString(existing?.lastRunReason ?? "", 64) || null,
     lastResolvedCommand: safeString(existing?.lastResolvedCommand ?? "", CFG.MAX_COMMAND_LENGTH) || "",
+    successCount: clamp(existing?.successCount ?? 0, 0, 1000000),
+    failCount: clamp(existing?.failCount ?? 0, 0, 1000000),
+    failStreak: clamp(existing?.failStreak ?? 0, 0, 1000000),
+    lastSuccessAt: typeof existing?.lastSuccessAt === "number" ? existing.lastSuccessAt : 0,
+    lastFailAt: typeof existing?.lastFailAt === "number" ? existing.lastFailAt : 0,
     createdBy: safeString(existing?.createdBy ?? input?.createdBy ?? "admin", 32),
     createdAt: typeof existing?.createdAt === "number" ? existing.createdAt : nowMs(),
     updatedAt: nowMs(),
@@ -855,13 +862,38 @@ function finishJob(job, reason) {
   });
 }
 
+function notifyJobRun(job, chainResult, context = {}) {
+  if (!job?.notifyOnRun) return;
+  if (job.trigger?.type !== "event" && !context.forceNotify) return;
+  try {
+    const ok = Boolean(chainResult?.ok);
+    const icon = ok ? "§a✓" : "§c✕";
+    const msg = `§7[CmdAuto] ${icon} §f${job.name}§7 ${ok ? "รันสำเร็จ" : "รันล้มเหลว"}`;
+    for (const p of world.getAllPlayers()) {
+      if (!p?.isValid) continue;
+      try { p.onScreenDisplay.setActionBar(msg); } catch {}
+    }
+  } catch {}
+}
+
 function finalizeJobRun(job, chainResult, context = {}) {
   if (!job) return;
-  job.lastRunAt = nowMs();
-  job.lastRunOk = Boolean(chainResult.ok);
+  const ok = Boolean(chainResult.ok);
+  const now = nowMs();
+  job.lastRunAt = now;
+  job.lastRunOk = ok;
   job.lastRunReason = chainResult.reason ?? null;
   job.lastResolvedCommand = chainResult.lastResolvedCommand ?? job.lastResolvedCommand ?? normalizeCommand(job.command);
-  job.updatedAt = nowMs();
+  job.updatedAt = now;
+  if (ok) {
+    job.successCount = clamp((job.successCount ?? 0) + 1, 0, 1000000);
+    job.failStreak = 0;
+    job.lastSuccessAt = now;
+  } else {
+    job.failCount = clamp((job.failCount ?? 0) + 1, 0, 1000000);
+    job.failStreak = clamp((job.failStreak ?? 0) + 1, 0, 1000000);
+    job.lastFailAt = now;
+  }
 
   addLog({
     type: "jobRun",
@@ -873,10 +905,29 @@ function finalizeJobRun(job, chainResult, context = {}) {
     jobName: job.name,
     command: job.command,
     template: chainResult.lastTemplate ?? job.command,
-    ok: Boolean(chainResult.ok),
+    ok,
     reason: chainResult.reason ?? null,
     detail: chainResult.detail ?? null,
   });
+
+  notifyJobRun(job, chainResult, context);
+
+  const failThreshold = clamp(job.autoDisableOnFailStreak ?? 0, 0, CFG.MAX_AUTO_DISABLE_FAIL_STREAK ?? 20);
+  if (!ok && failThreshold > 0 && (job.failStreak ?? 0) >= failThreshold) {
+    addLog({
+      type: "jobAutoDisabled",
+      source: "job",
+      actor: "system",
+      jobId: job.id,
+      jobName: job.name,
+      command: job.command,
+      ok: true,
+      reason: "autoDisabledFailStreak",
+      detail: `failStreak ${job.failStreak}/${failThreshold}`,
+    });
+    finishJob(job, "autoDisabledFailStreak");
+    return { finished: "autoDisabledFailStreak" };
+  }
 
   if (job.mode === "count" && (job.runCount ?? 0) >= clamp(job.countLimit, 1, CFG.MAX_COUNT)) {
     finishJob(job, "countReached");
@@ -1357,12 +1408,19 @@ export function getCommandJobRuntimeStatus(id) {
     lastRunOk: job.lastRunOk ?? null,
     lastRunReason: job.lastRunReason ?? null,
     lastResolvedCommand: job.lastResolvedCommand ?? "",
+    successCount: job.successCount ?? 0,
+    failCount: job.failCount ?? 0,
+    failStreak: job.failStreak ?? 0,
+    lastSuccessAt: job.lastSuccessAt ?? 0,
+    lastFailAt: job.lastFailAt ?? 0,
+    autoDisableOnFailStreak: job.autoDisableOnFailStreak ?? 0,
+    notifyOnRun: Boolean(job.notifyOnRun),
   };
 }
 
 export function getCommandAutomationDashboard() {
   loadData();
-  const jobs = getJobs().map(job => {
+  const jobs = getJobs().map((job) => {
     const normalized = normalizeJob(job, job);
     const status = getCommandJobRuntimeStatus(normalized.id);
     let state = "disabled";
@@ -1387,15 +1445,24 @@ export function getCommandAutomationDashboard() {
       lastRunAt: normalized.lastRunAt ?? 0,
       lastRunOk: normalized.lastRunOk ?? null,
       lastRunReason: normalized.lastRunReason ?? null,
+      successCount: normalized.successCount ?? 0,
+      failCount: normalized.failCount ?? 0,
+      failStreak: normalized.failStreak ?? 0,
+      lastSuccessAt: normalized.lastSuccessAt ?? 0,
+      lastFailAt: normalized.lastFailAt ?? 0,
+      autoDisableOnFailStreak: normalized.autoDisableOnFailStreak ?? 0,
+      notifyOnRun: Boolean(normalized.notifyOnRun),
     };
   });
 
   return {
     total: jobs.length,
-    running: jobs.filter(j => j.state === "running").length,
-    waiting: jobs.filter(j => j.state === "waiting").length,
-    disabled: jobs.filter(j => j.state === "disabled" || j.state === "groupDisabled").length,
-    failed: jobs.filter(j => j.state === "failed").length,
+    running: jobs.filter((j) => j.state === "running").length,
+    waiting: jobs.filter((j) => j.state === "waiting").length,
+    disabled: jobs.filter((j) => j.state === "disabled" || j.state === "groupDisabled").length,
+    failed: jobs.filter((j) => j.state === "failed").length,
+    totalSuccess: jobs.reduce((n, j) => n + (j.successCount ?? 0), 0),
+    totalFail: jobs.reduce((n, j) => n + (j.failCount ?? 0), 0),
     jobs,
   };
 }
@@ -1415,6 +1482,7 @@ export function formatJobStatusLine(job) {
     parts.push(`${remain}s`);
   }
   if (job.condition?.type && job.condition.type !== "none") parts.push(status.conditionOk ? "cond:OK" : "cond:WAIT");
+  if ((status.failStreak ?? 0) > 0) parts.push(`fail:${status.failStreak}`);
   return parts.join(" | ");
 }
 
@@ -1579,11 +1647,11 @@ export function importCommandAutomation(payload, options = {}) {
 }
 
 const TEMPLATE_CATEGORIES = [
-  { id: "cleanup", nameKey: "cmdauto.tplCat.cleanup" },
-  { id: "events", nameKey: "cmdauto.tplCat.events" },
-  { id: "world", nameKey: "cmdauto.tplCat.world" },
-  { id: "announce", nameKey: "cmdauto.tplCat.announce" },
-  { id: "presets", nameKey: "cmdauto.tplCat.presets" },
+  { id: "cleanup", nameKey: "cmdauto.tplCat.cleanup", icon: "textures/items/lava_bucket", color: "§e" },
+  { id: "events", nameKey: "cmdauto.tplCat.events", icon: "textures/items/fireworks", color: "§d" },
+  { id: "world", nameKey: "cmdauto.tplCat.world", icon: "textures/items/clock_item", color: "§a" },
+  { id: "announce", nameKey: "cmdauto.tplCat.announce", icon: "textures/items/paper", color: "§b" },
+  { id: "presets", nameKey: "cmdauto.tplCat.presets", icon: "textures/items/book_writable", color: "§6" },
 ];
 
 const BUILT_IN_TEMPLATES = [
@@ -1778,6 +1846,30 @@ export function getCommandAutomationTemplates() {
     nameKey: t.nameKey,
     descKey: t.descKey,
   }));
+}
+
+export function getCommandAutomationTemplate(templateId) {
+  const tpl = BUILT_IN_TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl) return null;
+  const payload = JSON.parse(JSON.stringify(tpl.payload ?? {}));
+  const groups = Array.isArray(payload.groups) ? payload.groups : [];
+  const jobs = Array.isArray(payload.jobs) ? payload.jobs : [];
+  const presets = Array.isArray(payload.presets) ? payload.presets : [];
+  return {
+    id: tpl.id,
+    category: tpl.category ?? "other",
+    categoryKey: TEMPLATE_CATEGORIES.find((c) => c.id === (tpl.category ?? "other"))?.nameKey ?? "cmdauto.tplCat.other",
+    nameKey: tpl.nameKey,
+    descKey: tpl.descKey,
+    summary: {
+      groupCount: groups.length,
+      jobCount: jobs.length,
+      presetCount: presets.length,
+      jobNames: jobs.map((j) => safeString(j?.name ?? "", 32)).filter(Boolean).slice(0, 8),
+      presetNames: presets.map((p) => safeString(p?.name ?? "", 32)).filter(Boolean).slice(0, 8),
+    },
+    payload,
+  };
 }
 
 export function getCommandAutomationTemplateCategories() {

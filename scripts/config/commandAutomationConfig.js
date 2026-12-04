@@ -34,6 +34,13 @@ export const COMMAND_AUTOMATION_CONFIG = {
   DEFAULT_DURATION_SECONDS: 60,
   MODE_TYPES: ["forever", "count", "duration"],
 
+  // ความเสถียร/สถิติ (Idea 13/19)
+  MAX_AUTO_DISABLE_FAIL_STREAK: 20,
+  DEFAULT_AUTO_DISABLE_FAIL_STREAK: 0, // 0 = ปิด
+
+  // แจ้งเตือน event trigger (Idea 16)
+  EVENT_NOTIFY_DEFAULT: false,
+
   // Trigger ของงาน
   TRIGGER_TYPES: ["interval", "event"],
   EVENT_TYPES: ["playerJoin", "playerLevelUp", "questComplete", "bossKill"],

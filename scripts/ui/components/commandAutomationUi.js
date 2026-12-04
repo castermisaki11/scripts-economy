@@ -35,9 +35,8 @@ import {
   updateCommandGroup,
   removeCommandGroup,
   setCommandGroupEnabled,
-  exportCommandAutomation,
-  importCommandAutomation,
   getCommandAutomationTemplates,
+  getCommandAutomationTemplate,
   getCommandAutomationTemplateCategories,
   applyCommandTemplate,
 } from "../../systems/commandAutomation";
@@ -181,6 +180,7 @@ export class CommandAutomationUI {
       { id: "runOnce", labelKey: "cmdauto.runOnceButton", icon: "textures/items/paper" },
       { id: "logs", labelKey: "cmdauto.logsButton", icon: "textures/items/map_filled" },
       { id: "safety", labelKey: "cmdauto.safetyButton", icon: "textures/ui/lock_color" },
+      { id: "help", labelKey: "cmdauto.helpButton", icon: "textures/items/book_enchanted" },
     ];
 
     return createListMenu(player, {
@@ -219,6 +219,10 @@ export class CommandAutomationUI {
           NavigationManager.push(player, () => this.showMainMenu(player));
           return this.showSafetyMenu(player);
         }
+        if (item.id === "help") {
+          NavigationManager.push(player, () => this.showMainMenu(player));
+          return this.showHelpMenu(player);
+        }
       },
     });
   }
@@ -245,7 +249,15 @@ export class CommandAutomationUI {
     return createListMenu(player, {
       titleKey: "cmdauto.dashboardTitle",
       bodyKey: "cmdauto.dashboardBody",
-      bodyVars: { total: dash.total, running: dash.running, waiting: dash.waiting, failed: dash.failed, disabled: dash.disabled },
+      bodyVars: {
+        total: dash.total,
+        running: dash.running,
+        waiting: dash.waiting,
+        failed: dash.failed,
+        disabled: dash.disabled,
+        success: dash.totalSuccess ?? 0,
+        fail: dash.totalFail ?? 0,
+      },
       items,
       onSelect: (item) => {
         NavigationManager.push(player, () => this.showDashboard(player));
@@ -343,6 +355,11 @@ export class CommandAutomationUI {
       steps: stepCount,
       scope: scopeLabel,
       scopeDetail: scope.type === "radius" ? `${scope.dimension} ${scope.x},${scope.y},${scope.z} r=${scope.radius}` : (scope.type === "playerTag" ? scope.tag || "-" : (scope.type === "dimension" ? scope.dimension : "-")),
+      success: runtime?.successCount ?? job.successCount ?? 0,
+      fail: runtime?.failCount ?? job.failCount ?? 0,
+      failStreak: runtime?.failStreak ?? job.failStreak ?? 0,
+      autoDisable: job.autoDisableOnFailStreak ?? 0,
+      notify: job.notifyOnRun ? t("ui.toggleOn") : t("ui.toggleOff"),
     };
 
     return createListMenu(player, {
@@ -719,6 +736,8 @@ export class CommandAutomationUI {
       durationSeconds: CFG.DEFAULT_DURATION_SECONDS,
       condition: { type: "none", value: 0 },
       trigger: { type: "interval", event: "playerJoin", cooldownSeconds: CFG.DEFAULT_EVENT_COOLDOWN_SECONDS },
+      autoDisableOnFailStreak: CFG.DEFAULT_AUTO_DISABLE_FAIL_STREAK ?? 0,
+      notifyOnRun: CFG.EVENT_NOTIFY_DEFAULT ?? false,
       enabled: true,
     };
 
@@ -737,10 +756,12 @@ export class CommandAutomationUI {
         { type: "slider", labelKey: "cmdauto.jobDurationLabel", min: 5, max: CFG.MAX_DURATION_SECONDS, step: 5, defaultValue: clampNum(job.durationSeconds, 5, CFG.MAX_DURATION_SECONDS, CFG.DEFAULT_DURATION_SECONDS) },
         { type: "dropdown", labelKey: "cmdauto.jobConditionLabel", optionKeys: CFG.CONDITION_TYPES.map(c => CONDITION_LABEL_KEYS[c]), defaultIndex: conditionIndex(job.condition?.type) },
         { type: "slider", labelKey: "cmdauto.jobConditionValueLabel", min: 0, max: 500, step: 1, defaultValue: clampNum(job.condition?.value, 0, 500, 0) },
+        { type: "slider", labelKey: "cmdauto.jobAutoDisableLabel", min: 0, max: CFG.MAX_AUTO_DISABLE_FAIL_STREAK ?? 20, step: 1, defaultValue: clampNum(job.autoDisableOnFailStreak, 0, CFG.MAX_AUTO_DISABLE_FAIL_STREAK ?? 20, 0) },
+        { type: "toggle", labelKey: "cmdauto.jobNotifyOnRunLabel", defaultValue: Boolean(job.notifyOnRun) },
         { type: "toggle", labelKey: "cmdauto.jobEnabledLabel", defaultValue: job.enabled !== false },
       ],
       onCancel: () => NavigationManager.back(player),
-      onSubmit: ([name, command, triggerIdx, eventIdx, cooldown, interval, modeIdx, countLimit, durationSeconds, condIdx, condValue, enabled]) => {
+      onSubmit: ([name, command, triggerIdx, eventIdx, cooldown, interval, modeIdx, countLimit, durationSeconds, condIdx, condValue, autoDisableOnFailStreak, notifyOnRun, enabled]) => {
         const payload = {
           name: String(name ?? "").trim(),
           command: String(command ?? "").trim(),
@@ -750,6 +771,8 @@ export class CommandAutomationUI {
           durationSeconds: Number(durationSeconds),
           condition: { type: conditionTypeFromIndex(condIdx), value: Number(condValue) },
           trigger: { type: triggerFromIndex(triggerIdx), event: eventFromIndex(eventIdx), cooldownSeconds: Number(cooldown) },
+          autoDisableOnFailStreak: Number(autoDisableOnFailStreak),
+          notifyOnRun: Boolean(notifyOnRun),
           enabled: Boolean(enabled),
           createdBy: player.name,
           resetRuntime: !isEdit || Boolean(enabled),
@@ -1183,13 +1206,12 @@ export class CommandAutomationUI {
     }
 
     const items = [
-      { id: "__export__", labelKey: "cmdauto.exportButton", icon: "textures/items/paper" },
-      { id: "__import__", labelKey: "cmdauto.importButton", icon: "textures/items/book_writable" },
+      { id: "__search__", labelKey: "cmdauto.templateSearchButton", icon: "textures/items/spyglass" },
       ...categories.map((cat) => ({
         id: `__cat__:${cat.id}`,
         labelKey: "cmdauto.templateCategoryItem",
-        labelVars: { name: t(cat.nameKey), count: countByCat.get(cat.id) ?? 0 },
-        icon: "textures/items/book_normal",
+        labelVars: { name: `${cat.color ?? ""}${t(cat.nameKey)}§r`, count: countByCat.get(cat.id) ?? 0 },
+        icon: cat.icon ?? "textures/items/book_normal",
       })),
     ];
 
@@ -1198,15 +1220,11 @@ export class CommandAutomationUI {
       bodyKey: "cmdauto.templatesBody",
       items,
       onSelect: (item) => {
-        if (item.id === "__export__") {
-          NavigationManager.push(player, () => this.showTemplatesMenu(player));
-          return this.showExportMenu(player);
-        }
-        if (item.id === "__import__") {
-          NavigationManager.push(player, () => this.showTemplatesMenu(player));
-          return this.showImportMenu(player);
-        }
         const rawId = String(item.id);
+        if (rawId === "__search__") {
+          NavigationManager.push(player, () => this.showTemplatesMenu(player));
+          return this.showTemplateSearch(player);
+        }
         if (rawId.startsWith("__cat__:")) {
           const catId = rawId.slice("__cat__:".length);
           NavigationManager.push(player, () => this.showTemplatesMenu(player));
@@ -1214,6 +1232,47 @@ export class CommandAutomationUI {
         }
         NavigationManager.push(player, () => this.showTemplatesMenu(player));
         return this.showTemplateDetail(player, rawId);
+      },
+    });
+  }
+
+  showTemplateSearch(player) {
+    if (!player?.isValid) return;
+    return createModalPrompt(player, {
+      titleKey: "cmdauto.templateSearchTitle",
+      fields: [
+        { type: "textField", labelKey: "cmdauto.templateSearchLabel", placeholder: t("cmdauto.templateSearchPlaceholder"), defaultValue: "" },
+      ],
+      onCancel: () => NavigationManager.back(player),
+      onSubmit: ([q]) => {
+        const query = String(q ?? "").trim().toLowerCase();
+        const templates = getCommandAutomationTemplates().filter((tpl) => {
+          if (!query) return true;
+          const name = t(tpl.nameKey).toLowerCase();
+          const desc = t(tpl.descKey).toLowerCase();
+          return name.includes(query) || desc.includes(query) || String(tpl.id).toLowerCase().includes(query);
+        });
+        return this.showTemplateSearchResults(player, query, templates);
+      },
+    });
+  }
+
+  showTemplateSearchResults(player, query, templates) {
+    if (!player?.isValid) return;
+    const items = templates.map((tpl) => ({
+      id: tpl.id,
+      labelKey: "cmdauto.templateItem",
+      labelVars: { name: t(tpl.nameKey) },
+      icon: "textures/items/book_writable",
+    }));
+    return createListMenu(player, {
+      titleKey: "cmdauto.templateSearchResultsTitle",
+      bodyKey: "cmdauto.templateSearchResultsBody",
+      bodyVars: { query: query || "-", count: templates.length },
+      items,
+      onSelect: (item) => {
+        NavigationManager.push(player, () => this.showTemplateSearchResults(player, query, templates));
+        return this.showTemplateDetail(player, String(item.id));
       },
     });
   }
@@ -1245,16 +1304,27 @@ export class CommandAutomationUI {
 
   showTemplateDetail(player, templateId) {
     if (!player?.isValid) return;
-    const tpl = getCommandAutomationTemplates().find(t => t.id === templateId);
+    const tpl = getCommandAutomationTemplate(templateId);
     if (!tpl) {
       showError(player, t("cmdauto.error.notFound"));
       return NavigationManager.back(player);
     }
+    const summary = tpl.summary ?? { groupCount: 0, jobCount: 0, presetCount: 0, jobNames: [], presetNames: [] };
+    const jobsPreview = summary.jobNames.length ? summary.jobNames.join(", ") : "-";
+    const presetsPreview = summary.presetNames.length ? summary.presetNames.join(", ") : "-";
 
     return createListMenu(player, {
       titleKey: "cmdauto.templateDetailTitle",
       bodyKey: "cmdauto.templateDetailBody",
-      bodyVars: { name: t(tpl.nameKey), desc: t(tpl.descKey) },
+      bodyVars: {
+        name: t(tpl.nameKey),
+        desc: t(tpl.descKey),
+        groups: summary.groupCount,
+        jobs: summary.jobCount,
+        presets: summary.presetCount,
+        jobNames: jobsPreview,
+        presetNames: presetsPreview,
+      },
       items: [
         { id: "apply", labelKey: "cmdauto.templateApply", icon: "textures/ui/realms_green_check" },
       ],
@@ -1277,83 +1347,6 @@ export class CommandAutomationUI {
             },
           });
         }
-      },
-    });
-  }
-
-  showExportMenu(player) {
-    if (!player?.isValid) return;
-    try {
-      const payload = exportCommandAutomation({ includeGroups: true, includeJobs: true, includePresets: true });
-      const json = JSON.stringify(payload);
-      const clipped = json.length > (CFG.MAX_IMPORT_CHARS ?? 20000) ? json.slice(0, (CFG.MAX_IMPORT_CHARS ?? 20000)) : json;
-      console.warn("[CommandAutomation][EXPORT]", clipped);
-      return createModalPrompt(player, {
-        titleKey: "cmdauto.exportTitle",
-        fields: [
-          { type: "textField", labelKey: "cmdauto.exportJsonLabel", placeholder: "", defaultValue: clipped },
-        ],
-        onCancel: () => NavigationManager.back(player),
-        onSubmit: () => {
-          showSuccess(player, t("cmdauto.exportDone", { size: clipped.length }));
-          return NavigationManager.back(player);
-        },
-      });
-    } catch (error) {
-      console.warn("[CommandAutomationUI] export error:", error);
-      showError(player, t("ui.errorOccurred"));
-      return NavigationManager.back(player);
-    }
-  }
-
-  showImportMenu(player) {
-    if (!player?.isValid) return;
-    return createModalPrompt(player, {
-      titleKey: "cmdauto.importTitle",
-      fields: [
-        { type: "dropdown", labelKey: "cmdauto.importModeLabel", optionKeys: ["cmdauto.importModeMerge", "cmdauto.importModeReplace"], defaultIndex: 0 },
-        { type: "textField", labelKey: "cmdauto.importJsonLabel", placeholder: t("cmdauto.importJsonPlaceholder"), defaultValue: "" },
-      ],
-      onCancel: () => NavigationManager.back(player),
-      onSubmit: ([modeIdx, jsonText]) => {
-        const raw = String(jsonText ?? "").trim();
-        if (!raw) {
-          showError(player, t("cmdauto.error.invalidPayload"));
-          return this.showImportMenu(player);
-        }
-        if (raw.length > (CFG.MAX_IMPORT_CHARS ?? 20000)) {
-          showError(player, t("cmdauto.error.importTooLarge"));
-          return this.showImportMenu(player);
-        }
-        let payload;
-        try {
-          payload = JSON.parse(raw);
-        } catch {
-          showError(player, t("cmdauto.error.invalidPayload"));
-          return this.showImportMenu(player);
-        }
-
-        const mode = Number(modeIdx) === 1 ? "replace" : "merge";
-        const doImport = () => {
-          const res = importCommandAutomation(payload, { mode, actor: player.name });
-          if (!res.ok) {
-            reasonToError(player, res.reason, res.detail);
-            return this.showImportMenu(player);
-          }
-          showSuccess(player, t("cmdauto.importDone", { groups: res.imported.groups, jobs: res.imported.jobs, presets: res.imported.presets }));
-          return NavigationManager.back(player);
-        };
-
-        if (mode === "replace") {
-          return showConfirm({
-            player,
-            titleKey: "cmdauto.importReplaceTitle",
-            bodyKey: "cmdauto.importReplaceBody",
-            onCancel: () => this.showImportMenu(player),
-            onConfirm: doImport,
-          });
-        }
-        return doImport();
       },
     });
   }
@@ -1443,6 +1436,14 @@ export class CommandAutomationUI {
       titleKey: "cmdauto.logDetailTitle",
       bodyKey: "cmdauto.logDetailBody",
       bodyVars: { body },
+      items: [],
+    });
+  }
+
+  showHelpMenu(player) {
+    return createListMenu(player, {
+      titleKey: "cmdauto.helpTitle",
+      bodyKey: "cmdauto.helpBody",
       items: [],
     });
   }
