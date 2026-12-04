@@ -26,6 +26,7 @@ import {
   createCommandPreset,
   updateCommandPreset,
   removeCommandPreset,
+  duplicateCommandPreset,
   moveCommandPreset,
   runCommandPreset,
   runCommandOnce,
@@ -1070,6 +1071,7 @@ export class CommandAutomationUI {
       { id: "run", labelKey: "cmdauto.presetRun", icon: "textures/ui/realms_green_check" },
       { id: "addCmd", labelKey: "cmdauto.presetAddCommand", icon: ICONS.save },
       { id: "edit", labelKey: "cmdauto.presetEdit", icon: "textures/ui/icon_setting" },
+      { id: "duplicate", labelKey: "cmdauto.presetDuplicate", icon: "textures/items/paper" },
       { id: "up", labelKey: "cmdauto.presetMoveUp", icon: ICONS.prevPage },
       { id: "down", labelKey: "cmdauto.presetMoveDown", icon: ICONS.nextPage },
       { id: "delete", labelKey: "cmdauto.presetDelete", icon: "textures/ui/trash" },
@@ -1095,6 +1097,15 @@ export class CommandAutomationUI {
         if (item.id === "edit") {
           NavigationManager.push(player, () => this.showPresetDetail(player, preset.id));
           return this.showPresetEdit(player, preset);
+        }
+        if (item.id === "duplicate") {
+          const res = duplicateCommandPreset(preset.id, player.name);
+          if (!res.ok) {
+            reasonToError(player, res.reason, res.detail);
+            return this.showPresetDetail(player, preset.id);
+          }
+          showSuccess(player, t("cmdauto.presetDuplicatedMsg", { name: res.preset.name }));
+          return this.showPresetDetail(player, res.preset.id);
         }
         if (item.id === "up" || item.id === "down") {
           const res = moveCommandPreset(preset.id, item.id);

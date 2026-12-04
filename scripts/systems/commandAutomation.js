@@ -1383,6 +1383,26 @@ export function updateCommandPreset(id, patch) {
   return { ok: true, preset: { ...next, commands: next.commands.map(c => ({ ...c })) } };
 }
 
+export function duplicateCommandPreset(id, actorName = "admin") {
+  loadData();
+  const src = findPreset(id);
+  if (!src) return { ok: false, reason: "notFound" };
+  if (getPresets().length >= CFG.MAX_PRESETS) return { ok: false, reason: "maxPresets" };
+  const copy = normalizePreset({
+    ...normalizePreset(src, src),
+    id: undefined,
+    name: `${safeString(src.name, 24) || "Preset"} Copy`,
+    createdBy: safeString(actorName, 32) || "admin",
+    createdAt: undefined,
+    updatedAt: undefined,
+  });
+  const err = validatePreset(copy);
+  if (err) return { ok: false, reason: err };
+  getPresets().push(copy);
+  persist();
+  return { ok: true, preset: { ...copy, commands: copy.commands.map((c) => ({ ...c })) } };
+}
+
 export function removeCommandPreset(id) {
   loadData();
   const presets = getPresets();
