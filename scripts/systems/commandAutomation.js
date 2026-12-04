@@ -416,6 +416,39 @@ export function updateCommandJob(id, patch) {
   return { ok: true, job: { ...next } };
 }
 
+export function duplicateCommandJob(id, actorName = "admin") {
+  loadData();
+  const src = findJob(id);
+  if (!src) return { ok: false, reason: "notFound" };
+  if (getJobs().length >= CFG.MAX_JOBS) return { ok: false, reason: "maxJobs" };
+  const copy = normalizeJob({
+    ...normalizeJob(src, src),
+    id: undefined,
+    name: `${safeString(src.name, CFG.MAX_NAME_LENGTH - 6) || "Job"} Copy`,
+    enabled: false,
+    runCount: 0,
+    endsAtMs: null,
+    lastRunAt: 0,
+    lastRunOk: null,
+    lastRunReason: null,
+    lastResolvedCommand: "",
+    successCount: 0,
+    failCount: 0,
+    failStreak: 0,
+    lastSuccessAt: 0,
+    lastFailAt: 0,
+    createdBy: safeString(actorName, 32) || "admin",
+    createdAt: undefined,
+    updatedAt: undefined,
+  });
+  const err = validateJob(copy);
+  const blockedStep = (copy.steps ?? []).map((s) => isCommandBlacklisted(s.command)).find((b) => b.blocked);
+  if (err) return { ok: false, reason: err, detail: blockedStep?.reason ?? isCommandBlacklisted(copy.command).reason };
+  getJobs().push(copy);
+  persist();
+  return { ok: true, job: { ...copy } };
+}
+
 export function removeCommandJob(id) {
   loadData();
   stopJobRuntime(id);

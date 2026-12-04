@@ -1114,6 +1114,9 @@ export const th = {
   "cmdauto.dashboardFilter.waiting": "รอเงื่อนไข",
   "cmdauto.dashboardFilter.failed": "ล้มเหลว",
   "cmdauto.dashboardFilter.disabled": "ปิดอยู่",
+
+  "cmdauto.jobDuplicate": "§bทำสำเนา Job",
+  "cmdauto.jobDuplicatedMsg": "§aทำสำเนาแล้ว: §f{name}",
   "cmdauto.jobResetStats": "§eรีเซ็ตสถิติ",
   "cmdauto.jobResetStatsTitle": "§l§eรีเซ็ตสถิติ Job",
   "cmdauto.jobResetStatsBody": "รีเซ็ตสถิติการรันของ §f{name}§r?\n(จำนวนรัน/สำเร็จ/ล้มเหลว/fail streak จะถูกล้าง)",

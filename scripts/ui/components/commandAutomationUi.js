@@ -18,6 +18,7 @@ import {
   removeCommandJob,
   setCommandJobEnabled,
   resetCommandJobStats,
+  duplicateCommandJob,
   getCommandJobRuntimeStatus,
   formatJobStatusLine,
   getCommandAutomationDashboard,
@@ -349,6 +350,7 @@ export class CommandAutomationUI {
       { id: "group", labelKey: "cmdauto.jobGroupButton", labelVars: { group: groupName }, icon: "textures/items/name_tag" },
       { id: "scope", labelKey: "cmdauto.jobScopeButton", labelVars: { scope: scopeLabel }, icon: "textures/items/compass_item" },
       { id: "edit", labelKey: "cmdauto.jobEdit", icon: "textures/ui/icon_setting" },
+      { id: "duplicate", labelKey: "cmdauto.jobDuplicate", icon: "textures/items/paper" },
       { id: "resetStats", labelKey: "cmdauto.jobResetStats", icon: "textures/ui/refresh" },
       { id: "delete", labelKey: "cmdauto.jobDelete", icon: "textures/ui/trash" },
     ];
@@ -424,6 +426,15 @@ export class CommandAutomationUI {
         if (item.id === "edit") {
           NavigationManager.push(player, () => this.showJobDetail(player, job.id));
           return this.showJobEditor(player, job);
+        }
+        if (item.id === "duplicate") {
+          const res = duplicateCommandJob(job.id, player.name);
+          if (!res.ok) {
+            reasonToError(player, res.reason, res.detail);
+            return this.showJobDetail(player, job.id);
+          }
+          showSuccess(player, t("cmdauto.jobDuplicatedMsg", { name: res.job.name }));
+          return this.showJobDetail(player, res.job.id);
         }
         if (item.id === "resetStats") {
           return showConfirm({
