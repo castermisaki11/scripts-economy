@@ -65,6 +65,7 @@ import {
 } from "../../systems/playerMarket";
 import { findOnlinePlayerById, findOnlinePlayerByName, findOnlinePlayerByIdOrName } from "../../core/playerUtils";
 import { safeAsync } from "../../core/asyncUtils";
+import { applyCommunityFundMarketTax } from "../../systems/communityFund";
 // Phase 3B: แจ้งระบบเควส (systems/quests/reportApi.js) ตอนของขายออกในตลาด
 // ผู้เล่นสำเร็จ — เหมือน reportItemSold()/reportItemBought() ที่
 // shopSystem.js เรียกใช้งานอยู่แล้ว ไม่มี Circular Import (questSystem.js
@@ -316,9 +317,11 @@ export const confirmPurchase = safeAsync(async (player, itemData) => {
                 // 1. หักเงินคนซื้อ (เต็มจำนวน)
                 changeMoney(player, -itemData.price);
 
-                addPendingMoney(itemData.sellerId ?? itemData.seller, profit);
+                const fundRes = applyCommunityFundMarketTax(profit);
+                const sellerProfit = fundRes.net;
+                addPendingMoney(itemData.sellerId ?? itemData.seller, sellerProfit);
                 addBankBalance(tax);
-                notifySellerOfSale(player, itemData, profit);
+                notifySellerOfSale(player, itemData, sellerProfit);
     const sellerPlayer = findOnlinePlayerById(itemData.sellerId) ?? findOnlinePlayerByName(itemData.seller);
                 if (sellerPlayer?.isValid) {
                     reportMarketSold(sellerPlayer, itemData.itemType, itemData.amount);

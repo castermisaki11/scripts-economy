@@ -14,6 +14,8 @@
 //                           completed) ต้องไม่ซ้ำกันในไฟล์นี้
 //   stages:    Array<Stage> ลำดับด่านที่ต้องทำให้ครบตามลำดับ (ทำด่านถัดไป
 //                           ไม่ได้จนกว่าด่านปัจจุบันจะสำเร็จก่อน)
+//   requires:  (optional) เงื่อนไขปลดล็อกสาย { jobId?: string, jobLevel?: number }
+//              ใช้กับ Job Quest Chain (ถ้าไม่ระบุ = ทุกคนเริ่มได้)
 //
 // โครงสร้างของแต่ละ Stage (รูปแบบเดียวกับ Quest ปกติที่ตัดฟิลด์ที่ไม่
 // เกี่ยวข้องออก — ไม่มี difficulty/completed เพราะสายเควสไม่ได้สุ่ม):
@@ -146,6 +148,35 @@ export const QUEST_CHAINS = [
       { type: "sell", targetId: null, amountRequired: 300, reward: { money: 6000, exp: 300 } },
       { type: "buy", targetId: null, amountRequired: 200, reward: { money: 14000, exp: 550 } },
       { type: "market_sell", targetId: null, amountRequired: 50, reward: { money: 35000, exp: 1200 } }
+    ]
+  },
+
+  // --- Job Quest Chains (ปลดล็อกตามอาชีพ/เลเวล) ---
+  {
+    id: "miner_job_path",
+    requires: { jobId: "miner", jobLevel: 1 },
+    stages: [
+      { type: "mine", targetId: "minecraft:stone", amountRequired: 128, reward: { money: 4000, exp: 250 } },
+      { type: "mine", targetId: "minecraft:iron_ore", amountRequired: 48, reward: { money: 12000, exp: 600 } },
+      { type: "job_levelup", targetId: null, amountRequired: 2, reward: { money: 20000, exp: 0 } }
+    ]
+  },
+  {
+    id: "lumberjack_job_path",
+    requires: { jobId: "lumberjack", jobLevel: 1 },
+    stages: [
+      { type: "mine", targetId: "minecraft:oak_log", amountRequired: 96, reward: { money: 4000, exp: 250 } },
+      { type: "mine", targetId: "minecraft:birch_log", amountRequired: 64, reward: { money: 10000, exp: 500 } },
+      { type: "job_levelup", targetId: null, amountRequired: 2, reward: { money: 20000, exp: 0 } }
+    ]
+  },
+  {
+    id: "hunter_job_path",
+    requires: { jobId: "hunter", jobLevel: 1 },
+    stages: [
+      { type: "kill", targetId: "minecraft:zombie", amountRequired: 30, reward: { money: 4000, exp: 250 } },
+      { type: "kill", targetId: "minecraft:skeleton", amountRequired: 25, reward: { money: 10000, exp: 500 } },
+      { type: "job_levelup", targetId: null, amountRequired: 2, reward: { money: 20000, exp: 0 } }
     ]
   }
 ];

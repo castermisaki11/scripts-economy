@@ -39,6 +39,8 @@ import { addMoney } from "../../core/economyUtils";
 import { addPlayerExp } from "../../systems/playerLevel";
 import { enchantPlayerAllGear } from "../../systems/adminEnchant";
 import { CommandAutomationUI } from "./commandAutomationUi";
+import { openServerNoticeAdminUI } from "./serverNoticeUi";
+import { getCommunityFundBalance, adminWithdrawCommunityFundToPlayer, addCommunityFund, isCommunityFundEnabled } from "../../systems/communityFund";
 
 /**
  * Helper กลางสำหรับแสดง UI เลือกผู้เล่นออนไลน์ — ใช้ซ้ำในหลายฟังก์ชัน
@@ -124,6 +126,14 @@ export class AdminUI {
           case "command":
             NavigationManager.push(player, () => this.showMainMenu(player));
             return this.commandUI.showMainMenu(player);
+
+          case "serverNotice":
+            NavigationManager.push(player, () => this.showMainMenu(player));
+            return openServerNoticeAdminUI(player);
+
+          case "communityFund":
+            NavigationManager.push(player, () => this.showMainMenu(player));
+            return this.showCommunityFundMenu(player);
 
           case "tpPlayer":
             NavigationManager.push(player, () => this.showMainMenu(player));
@@ -510,5 +520,53 @@ export class AdminUI {
     }
 
     showSuccess(fromPlayer, t("adminui.tpAllSuccess"));
+  }
+
+  showCommunityFundMenu(player) {
+    if (!player?.isValid) return;
+    const balance = getCommunityFundBalance();
+    const enabled = isCommunityFundEnabled();
+    return createListMenu(player, {
+      titleKey: "adminui.communityFundTitle",
+      bodyKey: "adminui.communityFundBody",
+      bodyVars: { balance: balance.toLocaleString(), enabled: enabled ? t("ui.toggleOn") : t("ui.toggleOff") },
+      items: [
+        { id: "withdraw", labelKey: "adminui.communityFundWithdraw", icon: "textures/items/gold_ingot" },
+        { id: "add", labelKey: "adminui.communityFundAdd", icon: "textures/ui/realms_green_check" },
+      ],
+      onSelect: (item) => {
+        if (item.id === "withdraw") {
+          NavigationManager.push(player, () => this.showCommunityFundMenu(player));
+          return createAmountPrompt(player, {
+            titleKey: "adminui.communityFundWithdrawTitle",
+            labelKey: "adminui.communityFundAmountLabel",
+            min: 1,
+            max: Math.max(1, getCommunityFundBalance()),
+            defaultValue: Math.min(1000, Math.max(1, getCommunityFundBalance())),
+            onSubmit: (amount) => {
+              const res = adminWithdrawCommunityFundToPlayer(player, amount);
+              if (!res.ok) showError(player, t("adminui.communityFundWithdrawFail"));
+              else showSuccess(player, t("adminui.communityFundWithdrawSuccess", { amount: res.amount.toLocaleString() }));
+              return NavigationManager.back(player);
+            },
+          });
+        }
+        if (item.id === "add") {
+          NavigationManager.push(player, () => this.showCommunityFundMenu(player));
+          return createAmountPrompt(player, {
+            titleKey: "adminui.communityFundAddTitle",
+            labelKey: "adminui.communityFundAmountLabel",
+            min: 1,
+            max: 100000000,
+            defaultValue: 1000,
+            onSubmit: (amount) => {
+              addCommunityFund(amount, `admin:${player.name}`);
+              showSuccess(player, t("adminui.communityFundAddSuccess", { amount: Math.floor(amount).toLocaleString() }));
+              return NavigationManager.back(player);
+            },
+          });
+        }
+      },
+    });
   }
 }

@@ -29,6 +29,7 @@ import {
   getItemIcon,
   getItemDisplayName
 } from "../data/items";
+import { getAdjustedSellPrice, recordDynamicSell } from "./dynamicPricing";
 import { getShopCategories, getCategoryLabelKey } from "../data/shops";
 import { SHOP_CONFIG } from "../config/shopConfig";
 import { createListMenu, createAmountPrompt } from "../ui/framework/UIFramework";
@@ -115,7 +116,7 @@ export const openSellMenu = safeAsync(async (player) => {
     ...ids.map(id => ({
       id,
       labelKey: "ui.sellItemButton",
-      labelVars: { name: getItemDisplayName(id), amount: owned.get(id), price: getSellPrice(id) },
+      labelVars: { name: getItemDisplayName(id), amount: owned.get(id), price: getAdjustedSellPrice(id) },
       icon: getItemIcon(id)
     }))
   ];
@@ -150,7 +151,7 @@ export const openSellAllConfirm = safeAsync(async (player, ids) => {
   for (const id of ids) {
     const owned = countItem(player, id);
     if (owned <= 0) continue;
-    const earned = owned * getSellPrice(id);
+    const earned = owned * getAdjustedSellPrice(id);
     totalEarned += earned;
     totalTypes++;
 
@@ -196,7 +197,9 @@ function sellAllInventory(player, ids) {
     const removed = removeItems(player, id, owned);
     if (removed <= 0) continue;
 
-    totalEarned += removed * getSellPrice(id);
+    const unit = getAdjustedSellPrice(id);
+    totalEarned += removed * unit;
+    recordDynamicSell(id, removed);
     typesSold++;
 
     // แจ้งระบบเควส (systems/quests/reportApi.js) เผื่อมีเควส "ขายไอเทม" ที่
@@ -233,7 +236,7 @@ export const openSellItemMenu = safeAsync(async (player, itemId) => {
     return NavigationManager.back(player);
   }
 
-  const price = getSellPrice(itemId);
+  const price = getAdjustedSellPrice(itemId);
   const items = [
     { id: "all", labelKey: "ui.sellAll", icon: "textures/ui/realms_slot_check" },
     { id: "custom", labelKey: "ui.sellCustomAmount", icon: "textures/ui/icon_recipe_item" }
@@ -290,7 +293,7 @@ export const openSellCustomAmount = safeAsync(async (player, itemId, owned) => {
 // ยืนยันการขาย
 // =========================
 export const openSellConfirm = safeAsync(async (player, itemId, amount) => {
-  const price = getSellPrice(itemId);
+  const price = getAdjustedSellPrice(itemId);
   const total = amount * price;
 
   return showIconConfirm({
@@ -317,8 +320,9 @@ function sellItems(player, itemId, amount) {
     return NavigationManager.back(player);
   }
 
-  const earned = removed * getSellPrice(itemId);
+  const earned = removed * getAdjustedSellPrice(itemId);
   const newBalance = addMoney(player, earned);
+  recordDynamicSell(itemId, removed);
 
   // แจ้งระบบเควส (systems/quests/reportApi.js) เผื่อมีเควส "ขายไอเทม" ที่
   // targetId ตรงกับไอเทมนี้อยู่ — ไม่มี event ของเกมให้ฟังตอนขาย

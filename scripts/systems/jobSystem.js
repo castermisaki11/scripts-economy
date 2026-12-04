@@ -88,6 +88,16 @@ export function getCurrentJobId(player) {
   return readJobData(player).currentJob;
 }
 
+export function getCurrentJobLevel(player, jobId = null) {
+  if (!player?.isValid) return 0;
+  const data = readJobData(player);
+  const id = typeof jobId === "string" && jobId ? jobId : data.currentJob;
+  if (!id) return 0;
+  const progress = data.jobs?.[id];
+  const level = Number(progress?.level ?? 0);
+  return Number.isFinite(level) ? Math.max(0, Math.floor(level)) : 0;
+}
+
 /* =========================
    LEVEL / EXP FORMULA
 ========================= */
@@ -639,4 +649,4 @@ export const openJobRewardsUI = safeAsync(async (player, jobId) => {
    เดียว jobSystem.js -> questSystem.js (เหมือน shopSystem.js) ไม่มี Edge
    ย้อนกลับจาก questSystem.js มาไฟล์นี้เลย จึงไม่มี Circular Import จริง ๆ
 ========================= */
-registerJobBridge({ applyJobExp, getCurrentJobId });
+registerJobBridge({ applyJobExp, getCurrentJobId, getCurrentJobLevel });

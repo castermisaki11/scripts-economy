@@ -5,7 +5,7 @@
 
 import { QUEST_CONFIG } from "../../config/questConfig";
 import { bangkokDayIndex, nowMs } from "../../core/timeUtils";
-import { generateQuestBatch } from "./generation";
+import { generateQuestBatch, generateSeededQuestBatch } from "./generation";
 import { saveQuestData } from "./storage";
 
 /* =========================
@@ -43,7 +43,8 @@ function ensureWeeklyReset(data) {
   }
 
   data.weekly.bangkokWeek = thisWeek;
-  data.weekly.slots = generateQuestBatch(QUEST_CONFIG.WEEKLY.SLOTS);
+  // Seeded weekly: ชุดเดียวกันทั้งเซิร์ฟเวอร์ในสัปดาห์นั้น
+  data.weekly.slots = generateSeededQuestBatch(QUEST_CONFIG.WEEKLY.SLOTS, thisWeek * 1000 + 77);
   data.weekly.freeRerollsUsed = 0;
   return true;
 }

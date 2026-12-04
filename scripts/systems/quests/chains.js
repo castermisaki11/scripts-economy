@@ -15,6 +15,7 @@ import {
 } from "../../data/questChains";
 import { readQuestData, saveQuestData } from "./storage";
 import { payReward } from "./progression";
+import { getJobBridge } from "./jobBridge";
 import {
   chainName,
   questTargetName,
@@ -146,8 +147,26 @@ export const CHAIN_FAIL_REASON = {
   NOT_FOUND: "not_found",
   ALREADY_ACTIVE: "already_active",
   ALREADY_COMPLETED: "already_completed",
-  NOT_ACTIVE: "not_active"
+  NOT_ACTIVE: "not_active",
+  LOCKED: "locked"
 };
+
+function getChainRequirementState(player, chainDef) {
+  const req = chainDef?.requires;
+  if (!req || typeof req !== "object") return { ok: true, req: null };
+  const bridge = getJobBridge();
+  const currentJobId = typeof bridge?.getCurrentJobId === "function" ? bridge.getCurrentJobId(player) : null;
+  const currentLevel = typeof bridge?.getCurrentJobLevel === "function"
+    ? bridge.getCurrentJobLevel(player, req.jobId ?? currentJobId)
+    : 0;
+  if (req.jobId && currentJobId !== req.jobId) {
+    return { ok: false, req, reason: "job", currentJobId, currentLevel };
+  }
+  if (typeof req.jobLevel === "number" && currentLevel < req.jobLevel) {
+    return { ok: false, req, reason: "level", currentJobId, currentLevel };
+  }
+  return { ok: true, req, currentJobId, currentLevel };
+}
 
 // เริ่มสายเควส — ต้องเรียกก่อนถึงจะเริ่ม Progress ผ่าน advanceChainStages()
 // ได้ (สายที่ยังไม่เริ่มจะไม่อยู่ใน data.chains.active เลย จึงไม่ Progress
@@ -157,6 +176,12 @@ export const CHAIN_FAIL_REASON = {
 export function startChain(player, chainId) {
   if (!player?.isValid || !isValidChainId(chainId)) {
     return { ok: false, reason: CHAIN_FAIL_REASON.NOT_FOUND };
+  }
+
+  const chainDef = getChainById(chainId);
+  const reqState = getChainRequirementState(player, chainDef);
+  if (!reqState.ok) {
+    return { ok: false, reason: CHAIN_FAIL_REASON.LOCKED, requirement: reqState.req, requirementReason: reqState.reason };
   }
 
   const data = readQuestData(player);
@@ -198,9 +223,15 @@ export function abandonChain(player, chainId) {
 export function getChainStatuses(player) {
   if (!player?.isValid) return [];
   const data = readQuestData(player);
-  return getAllChains().map((chainDef) => ({
-    chainId: chainDef.id,
-    isCompleted: data.chains.completed.includes(chainDef.id),
-    state: data.chains.active[chainDef.id] ?? null
-  }));
+  return getAllChains().map((chainDef) => {
+    const reqState = getChainRequirementState(player, chainDef);
+    return {
+      chainId: chainDef.id,
+      isCompleted: data.chains.completed.includes(chainDef.id),
+      state: data.chains.active[chainDef.id] ?? null,
+      locked: !reqState.ok,
+      requirement: chainDef?.requires ?? null,
+      requirementReason: reqState.ok ? null : reqState.reason,
+    };
+  });
 }

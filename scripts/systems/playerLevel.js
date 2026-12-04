@@ -22,7 +22,7 @@ import { getLevel, getExp, setLevelState, setPoints, getPoints } from "../core/s
 import { addExp, isMilestone } from "../core/levelUtils";
 import { STAT_CONFIG } from "../config/statConfig";
 import { resolveAttacker } from "../core/playerUtils";
-import { showSuccess } from "../core/messageUtils";
+import { showSuccess, showActionBar } from "../core/messageUtils";
 import { playJobLevelUp } from "../core/soundUtils";
 import { addMoney } from "../core/economyUtils";
 import { t } from "../ui/locale/index";
@@ -31,6 +31,7 @@ import { TICKS_PER_SECOND } from "../core/constants";
 import { getMobKillExp } from "../data/mobExpTable";
 import { getLastAttacker, clearLastAttacker, resolveLastAttacker } from "../core/lastAttackerTracker";
 import { triggerCommandAutomationEvent } from "./commandAutomation";
+import { getMobBountyRewardForKill } from "./mobBounty";
 
 /**
  * ใส่ EXP ให้ผู้เล่น — จัดการ level up ทั้งหมด (แต้มฟรี/milestone/แจ้งเตือน)
@@ -142,6 +143,15 @@ subscribeSafe(["entityDie"], event => {
 
     if (attacker?.typeId !== "minecraft:player" || attacker.id === dead.id) return;
     addPlayerExp(attacker, getMobKillExp(dead.typeId));
+
+    const bounty = getMobBountyRewardForKill(dead.typeId);
+    if (bounty) {
+      if (bounty.money > 0) addMoney(attacker, bounty.money);
+      if (bounty.exp > 0) addPlayerExp(attacker, bounty.exp);
+      if (bounty.announce) {
+        showActionBar(attacker, t("bounty.killReward", { mob: dead.typeId.replace("minecraft:", ""), money: bounty.money, exp: bounty.exp }), "economy");
+      }
+    }
   } catch (error) {
     console.warn("[PlayerLevel] entityDie handler error:", error);
   }

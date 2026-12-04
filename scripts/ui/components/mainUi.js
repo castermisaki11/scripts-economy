@@ -15,6 +15,8 @@ import { openQuestUI } from "../../systems/questSystem";
 import { openStatUI } from "../../systems/statSystem";
 import { openAffinityUI } from "../../systems/affinitySystem";
 import { openMoneyScoreboardUI } from "./moneyScoreboardUi";
+import { openPlayerProfileUI } from "./playerProfileUi";
+import { openServerNoticeUI } from "./serverNoticeUi";
 import { createListMenu } from "../framework/UIFramework";
 import { NavigationManager } from "../framework/NavigationManager";
 import { isAdmin } from "../../core/playerUtils";
@@ -210,6 +212,12 @@ const MainMenu = function () {
 
           case "affinity":
             return self.openFromMainMenu(player, () => openAffinityUI(player));
+
+          case "profile":
+            return self.openFromMainMenu(player, () => openPlayerProfileUI(player));
+
+          case "notice":
+            return self.openFromMainMenu(player, () => openServerNoticeUI(player));
 
           case "scoreboard":
             return self.openFromMainMenu(player, () => openMoneyScoreboardUI(player));

@@ -13,6 +13,27 @@ import {
   hasAvailableTargets
 } from "../../data/questObjectives";
 
+function createRng(seed = 0) {
+  let t = (Number(seed) || 0) >>> 0;
+  return () => {
+    t += 0x6D2B79F5;
+    let x = t;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function withRng(rng, fn) {
+  const origRandom = Math.random;
+  Math.random = rng;
+  try {
+    return fn();
+  } finally {
+    Math.random = origRandom;
+  }
+}
+
 export function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
@@ -163,4 +184,9 @@ export function generateQuestBatch(count) {
     excludeKeys.push(questKey(quest));
   }
   return quests;
+}
+
+// Weekly seeded: ผู้เล่นทุกคนได้ชุดเดียวกันในสัปดาห์เดียวกัน (seed จาก week index)
+export function generateSeededQuestBatch(count, seed) {
+  return withRng(createRng(seed), () => generateQuestBatch(count));
 }

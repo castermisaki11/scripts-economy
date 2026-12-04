@@ -77,6 +77,8 @@ export const MAIN_MENU_ITEMS = [
   { id: "quest", labelKey: "main.quest", icon: "textures/ui/icon_book_writable" },
   { id: "stats", labelKey: "main.stats", icon: "textures/items/experience_bottle" },
   { id: "affinity", labelKey: "main.affinity", icon: "textures/items/diamond_sword" },
+  { id: "profile", labelKey: "main.profile", icon: "textures/items/name_tag" },
+  { id: "notice", labelKey: "main.notice", icon: "textures/items/paper" },
   { id: "scoreboard", labelKey: "main.scoreboard", icon: "textures/items/gold_ingot" },
   { id: "admin", labelKey: "main.admin", icon: "textures/ui/op", adminOnly: true }
 ];
@@ -109,6 +111,8 @@ export const ADMIN_MENU_ITEMS = [
   { id: "gamemode", labelKey: "adminui.gamemodeButton", icon: "textures/items/diamond_pickaxe" },
   { id: "gamerule", labelKey: "adminui.gameruleButton", icon: "textures/items/redstone_dust" },
   { id: "command", labelKey: "adminui.commandButton", icon: "textures/items/paper" },
+  { id: "serverNotice", labelKey: "adminui.serverNoticeButton", icon: "textures/items/paper" },
+  { id: "communityFund", labelKey: "adminui.communityFundButton", icon: "textures/items/gold_ingot" },
   { id: "tpPlayer", labelKey: "adminui.tpPlayerButton", icon: "textures/items/ender_pearl" },
   { id: "tpAll", labelKey: "adminui.tpAllButton", icon: "textures/items/ender_pearl" },
   { id: "oreScanner", labelKey: "adminui.oreScannerButton", icon: "textures/items/diamond_ore" },

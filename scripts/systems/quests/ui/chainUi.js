@@ -28,7 +28,7 @@ import {
   getChainById,
   getChainStage
 } from "../../../data/questChains";
-import { CHAIN_FAIL_REASON, startChain, abandonChain } from "../chains";
+import { CHAIN_FAIL_REASON, startChain, abandonChain, getChainStatuses } from "../chains";
 import { readQuestData } from "../storage";
 import { questTargetName, formatQuestReward } from "../display";
 import { questTypeIcon } from "./slotUi";
@@ -52,12 +52,14 @@ function readChainState(player) {
 export const openChainsUI = safeAsync(async (player) => {
   if (!player?.isValid) return;
 
-  const { completed, active } = readChainState(player);
+  const statuses = getChainStatuses(player);
+  const byId = new Map(statuses.map((s) => [s.chainId, s]));
 
   const items = getAllChains().map((chainDef) => {
+    const status = byId.get(chainDef.id) ?? { isCompleted: false, state: null, locked: false, requirement: null };
     const chainLabel = t(`quest.chain.${chainDef.id}`);
-    const isCompleted = completed.includes(chainDef.id);
-    const state = active[chainDef.id] ?? null;
+    const isCompleted = status.isCompleted;
+    const state = status.state;
 
     if (isCompleted) {
       return {
@@ -77,6 +79,15 @@ export const openChainsUI = safeAsync(async (player) => {
           total: chainDef.stages.length
         },
         icon: questTypeIcon(chainDef.stages[state.stage]?.type ?? "")
+      };
+    }
+    if (status.locked) {
+      const req = status.requirement ?? {};
+      return {
+        id: chainDef.id,
+        labelKey: "quest.chainItemLocked",
+        labelVars: { chain: chainLabel, job: req.jobId ?? "-", level: req.jobLevel ?? 1 },
+        icon: "textures/blocks/barrier"
       };
     }
     return {
@@ -114,6 +125,9 @@ export const openChainDetailUI = safeAsync(async (player, chainId) => {
   const { completed, active } = readChainState(player);
   const isCompleted = completed.includes(chainId);
   const state = active[chainId] ?? null;
+  const statuses = getChainStatuses(player);
+  const status = statuses.find((s) => s.chainId === chainId) ?? null;
+  const isLocked = Boolean(status?.locked);
 
   const items = chainDef.stages.map((stage, index) => {
     const isCurrent = state && state.stage === index;
@@ -162,7 +176,7 @@ export const openChainDetailUI = safeAsync(async (player, chainId) => {
   //   ยังไม่เริ่ม → [เริ่มเส้นทาง] (opt-in)
   //   Active     → [ยกเลิกเส้นทาง] (confirm เตือน progress หายทั้งหมด)
   //   จบแล้ว     → ไม่มีปุ่ม (startChain() ปฏิเสธถาวรอยู่แล้ว)
-  if (!isCompleted && !state) {
+  if (!isCompleted && !state && !isLocked) {
     items.push({
       id: "__start__",
       labelKey: "quest.chainStartButton",
@@ -183,7 +197,10 @@ export const openChainDetailUI = safeAsync(async (player, chainId) => {
       ? "quest.chainDetailBodyCompleted"
       : state
         ? "quest.chainDetailBodyActive"
-        : "quest.chainDetailBodyNotStarted",
+        : isLocked
+          ? "quest.chainDetailBodyLocked"
+          : "quest.chainDetailBodyNotStarted",
+    bodyVars: isLocked ? { job: status?.requirement?.jobId ?? "-", level: status?.requirement?.jobLevel ?? 1 } : {},
     menuGroup: "chainMenu",
     items,
     onSelect: (item) => {
@@ -259,6 +276,9 @@ function handleChainActionResult(player, result, successMessageKey, chainId) {
         break;
       case CHAIN_FAIL_REASON.NOT_ACTIVE:
         showError(player, t("quest.chainFailNotActive"));
+        break;
+      case CHAIN_FAIL_REASON.LOCKED:
+        showError(player, t("quest.chainFailLocked"));
         break;
       case CHAIN_FAIL_REASON.NOT_FOUND:
       default:

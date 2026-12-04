@@ -26,6 +26,23 @@ export const ECONOMY_CONFIG = {
     MAX_LOGS: 50
   },
 
+  /** กองทุนกลางชุมชน (optional) — หักจากรายได้ตลาดผู้เล่นเมื่อเปิดใช้งาน */
+  COMMUNITY_FUND: {
+    ENABLED: false,
+    MARKET_SALE_TAX_RATE: 0.02, // หัก 2% จากราคาขายตลาด (หักจากผู้ขายตอนเงินเข้ากระเป๋า)
+  },
+
+  /** ราคาขายร้านแบบไดนามิก (optional) */
+  DYNAMIC_PRICING: {
+    ENABLED: false,
+    WINDOW_HOURS: 24,
+    // ทุกๆ N ชิ้นที่ขายรวมในหน้าต่างเวลา ราคาขายจะถูกคูณด้วย STEP_MULTIPLIER
+    STEP_AMOUNT: 256,
+    STEP_MULTIPLIER: 0.99,
+    MIN_MULTIPLIER: 0.60,
+    MAX_MULTIPLIER: 1.00,
+  },
+
   /** Teleport แบบขอ-ยอมรับ (systems/tpBankSystem.js) */
   TELEPORT: {
     COST_PER_BLOCK: 10,
