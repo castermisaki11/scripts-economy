@@ -1132,6 +1132,11 @@ export const th = {
   "cmdauto.jobsTitle": "Command Jobs",
   "cmdauto.jobsBody": "งานทั้งหมด {count}/{max} (กดเพื่อจัดการ)",
   "cmdauto.jobAddButton": "§a+ สร้างงานใหม่",
+  "cmdauto.jobSearchButton": "§bค้นหา Job",
+  "cmdauto.jobSearchTitle": "§l§bค้นหา Job",
+  "cmdauto.jobSearchLabel": "คำค้นหา (ชื่อ/คำสั่ง)",
+  "cmdauto.jobSearchPlaceholder": "เช่น anti lag, kill",
+
   "cmdauto.jobItem": "{name}\n§8{status}",
   "cmdauto.jobDetailTitle": "รายละเอียดงาน",
   "cmdauto.jobDetailBody": "§f{name}\n§7คำสั่ง: §f/{cmd}\n§7กลุ่ม: §f{group}\n§7Steps: §f{steps}\n§7Scope: §f{scope} ({scopeDetail})\n§7Trigger: §f{trigger}\n§7ช่วงเวลา: §f{interval} tick\n§7โหมด: §f{mode}\n§7รันแล้ว: §f{runCount}/{countLimit}\n§7ระยะเวลา: §f{duration}s\n§7เงื่อนไข: §f{cond} ({condValue})\n§7สถานะ: §f{enabled}\n§7แจ้งเตือน: §f{notify} §7| ปิดอัตโนมัติเมื่อ fail: §f{autoDisable}\n§7สำเร็จ: §a{success} §7| ล้มเหลว: §c{fail} §7| fail ติด: §c{failStreak}\n§7รันล่าสุด: §f{lastRun}\n§7คำสั่งล่าสุด: §f/{lastCmd}",

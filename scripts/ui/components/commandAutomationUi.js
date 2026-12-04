@@ -291,12 +291,20 @@ export class CommandAutomationUI {
     });
   }
 
-  showJobsMenu(player) {
+  showJobsMenu(player, query = "") {
     if (!player?.isValid) return;
     const { jobs } = getCommandAutomationState();
+    const q = String(query ?? "").trim().toLowerCase();
+    const filtered = q
+      ? jobs.filter((job) => {
+          const hay = `${job.name} ${job.command} ${job.groupId ?? ""} ${(job.steps ?? []).map((s) => s.command).join(" ")}`.toLowerCase();
+          return hay.includes(q);
+        })
+      : jobs;
     const items = [
       { id: "__add__", labelKey: "cmdauto.jobAddButton", icon: ICONS.save },
-      ...jobs.map(job => {
+      { id: "__search__", labelKey: "cmdauto.jobSearchButton", icon: "textures/items/spyglass" },
+      ...filtered.map((job) => {
         const status = formatJobStatusLine(job);
         return {
           id: job.id,
@@ -310,20 +318,39 @@ export class CommandAutomationUI {
     return createListMenu(player, {
       titleKey: "cmdauto.jobsTitle",
       bodyKey: "cmdauto.jobsBody",
-      bodyVars: { count: jobs.length, max: CFG.MAX_JOBS },
+      bodyVars: { count: filtered.length, max: CFG.MAX_JOBS, query: q || "-" },
       items,
       onSelect: (item) => {
         if (item.id === "__add__") {
-          NavigationManager.push(player, () => this.showJobsMenu(player));
+          NavigationManager.push(player, () => this.showJobsMenu(player, q));
           return this.showJobEditor(player, null);
         }
-        const job = jobs.find(j => j.id === item.id);
+        if (item.id === "__search__") {
+          NavigationManager.push(player, () => this.showJobsMenu(player, q));
+          return this.showJobSearch(player, q);
+        }
+        const job = jobs.find((j) => j.id === item.id);
         if (!job) {
           showError(player, t("cmdauto.error.notFound"));
-          return this.showJobsMenu(player);
+          return this.showJobsMenu(player, q);
         }
-        NavigationManager.push(player, () => this.showJobsMenu(player));
+        NavigationManager.push(player, () => this.showJobsMenu(player, q));
         return this.showJobDetail(player, job.id);
+      },
+    });
+  }
+
+  showJobSearch(player, current = "") {
+    if (!player?.isValid) return;
+    return createModalPrompt(player, {
+      titleKey: "cmdauto.jobSearchTitle",
+      fields: [
+        { type: "textField", labelKey: "cmdauto.jobSearchLabel", placeholder: t("cmdauto.jobSearchPlaceholder"), defaultValue: current ?? "" },
+      ],
+      onCancel: () => NavigationManager.back(player),
+      onSubmit: ([q]) => {
+        NavigationManager.back(player);
+        return this.showJobsMenu(player, String(q ?? ""));
       },
     });
   }
