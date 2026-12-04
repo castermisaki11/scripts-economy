@@ -17,6 +17,7 @@ import {
   updateCommandJob,
   removeCommandJob,
   setCommandJobEnabled,
+  resetCommandJobStats,
   getCommandJobRuntimeStatus,
   formatJobStatusLine,
   getCommandAutomationDashboard,
@@ -227,24 +228,43 @@ export class CommandAutomationUI {
     });
   }
 
-  showDashboard(player) {
+  showDashboard(player, filter = "all") {
     if (!player?.isValid) return;
     const dash = getCommandAutomationDashboard();
-    const items = dash.jobs.map(job => {
-      const icon = job.state === "running" ? "textures/ui/realms_green_check"
-        : job.state === "waiting" ? "textures/items/clock_item"
-        : job.state === "failed" ? "textures/ui/cancel"
-        : "textures/blocks/barrier";
-      const triggerLabel = job.trigger?.type === "event"
-        ? t(EVENT_LABEL_KEYS[job.trigger.event] ?? "cmdauto.event.playerJoin")
-        : t("cmdauto.trigger.interval");
-      return {
-        id: job.id,
-        labelKey: "cmdauto.dashboardItem",
-        labelVars: { name: job.name, state: t(`cmdauto.state.${job.state}`), trigger: triggerLabel },
-        icon,
-      };
+    const filterKeys = ["all", "running", "waiting", "failed", "disabled"];
+    const current = filterKeys.includes(filter) ? filter : "all";
+    const filtered = dash.jobs.filter((job) => {
+      if (current === "all") return true;
+      if (current === "disabled") return job.state === "disabled" || job.state === "groupDisabled";
+      return job.state === current;
     });
+
+    const items = [
+      ...filterKeys.map((key) => ({
+        id: `__filter__:${key}`,
+        labelKey: "cmdauto.dashboardFilterItem",
+        labelVars: {
+          name: t(`cmdauto.dashboardFilter.${key}`),
+          selected: current === key ? "§a●" : "§8○",
+        },
+        icon: current === key ? "textures/ui/realms_green_check" : "textures/ui/circle",
+      })),
+      ...filtered.map((job) => {
+        const icon = job.state === "running" ? "textures/ui/realms_green_check"
+          : job.state === "waiting" ? "textures/items/clock_item"
+          : job.state === "failed" ? "textures/ui/cancel"
+          : "textures/blocks/barrier";
+        const triggerLabel = job.trigger?.type === "event"
+          ? t(EVENT_LABEL_KEYS[job.trigger.event] ?? "cmdauto.event.playerJoin")
+          : t("cmdauto.trigger.interval");
+        return {
+          id: job.id,
+          labelKey: "cmdauto.dashboardItem",
+          labelVars: { name: job.name, state: t(`cmdauto.state.${job.state}`), trigger: triggerLabel },
+          icon,
+        };
+      }),
+    ];
 
     return createListMenu(player, {
       titleKey: "cmdauto.dashboardTitle",
@@ -260,8 +280,12 @@ export class CommandAutomationUI {
       },
       items,
       onSelect: (item) => {
-        NavigationManager.push(player, () => this.showDashboard(player));
-        return this.showJobDetail(player, item.id);
+        const id = String(item.id);
+        if (id.startsWith("__filter__:")) {
+          return this.showDashboard(player, id.slice("__filter__:".length));
+        }
+        NavigationManager.push(player, () => this.showDashboard(player, current));
+        return this.showJobDetail(player, id);
       },
     });
   }
@@ -325,6 +349,7 @@ export class CommandAutomationUI {
       { id: "group", labelKey: "cmdauto.jobGroupButton", labelVars: { group: groupName }, icon: "textures/items/name_tag" },
       { id: "scope", labelKey: "cmdauto.jobScopeButton", labelVars: { scope: scopeLabel }, icon: "textures/items/compass_item" },
       { id: "edit", labelKey: "cmdauto.jobEdit", icon: "textures/ui/icon_setting" },
+      { id: "resetStats", labelKey: "cmdauto.jobResetStats", icon: "textures/ui/refresh" },
       { id: "delete", labelKey: "cmdauto.jobDelete", icon: "textures/ui/trash" },
     ];
 
@@ -399,6 +424,21 @@ export class CommandAutomationUI {
         if (item.id === "edit") {
           NavigationManager.push(player, () => this.showJobDetail(player, job.id));
           return this.showJobEditor(player, job);
+        }
+        if (item.id === "resetStats") {
+          return showConfirm({
+            player,
+            titleKey: "cmdauto.jobResetStatsTitle",
+            bodyKey: "cmdauto.jobResetStatsBody",
+            bodyVars: { name: job.name },
+            onCancel: () => this.showJobDetail(player, job.id),
+            onConfirm: () => {
+              const res = resetCommandJobStats(job.id);
+              if (!res.ok) reasonToError(player, res.reason, res.detail);
+              else showSuccess(player, t("cmdauto.jobResetStatsMsg", { name: job.name }));
+              return this.showJobDetail(player, job.id);
+            },
+          });
         }
         if (item.id === "delete") {
           return showConfirm({

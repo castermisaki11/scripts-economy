@@ -1108,6 +1108,17 @@ export const th = {
 
   "cmdauto.dashboardTitle": "Command Automation Dashboard",
   "cmdauto.dashboardBody": "§7รวม: §f{total} §7| รัน: §a{running} §7| รอ: §e{waiting} §7| ล้มเหลว: §c{failed} §7| ปิด: §8{disabled}\n§7สำเร็จรวม: §a{success} §7| ล้มเหลวรวม: §c{fail}",
+  "cmdauto.dashboardFilterItem": "{selected} {name}",
+  "cmdauto.dashboardFilter.all": "ทั้งหมด",
+  "cmdauto.dashboardFilter.running": "กำลังรัน",
+  "cmdauto.dashboardFilter.waiting": "รอเงื่อนไข",
+  "cmdauto.dashboardFilter.failed": "ล้มเหลว",
+  "cmdauto.dashboardFilter.disabled": "ปิดอยู่",
+  "cmdauto.jobResetStats": "§eรีเซ็ตสถิติ",
+  "cmdauto.jobResetStatsTitle": "§l§eรีเซ็ตสถิติ Job",
+  "cmdauto.jobResetStatsBody": "รีเซ็ตสถิติการรันของ §f{name}§r?\n(จำนวนรัน/สำเร็จ/ล้มเหลว/fail streak จะถูกล้าง)",
+  "cmdauto.jobResetStatsMsg": "§aรีเซ็ตสถิติแล้ว: §f{name}",
+
   "cmdauto.dashboardItem": "{name}\n§8{state} | {trigger}",
   "cmdauto.state.running": "กำลังทำงาน",
   "cmdauto.state.waiting": "รอเงื่อนไข",

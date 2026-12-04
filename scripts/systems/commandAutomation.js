@@ -444,6 +444,25 @@ export function setCommandJobEnabled(id, enabled) {
   return { ok: true, job: { ...job } };
 }
 
+export function resetCommandJobStats(id) {
+  loadData();
+  const job = findJob(id);
+  if (!job) return { ok: false, reason: "notFound" };
+  job.runCount = 0;
+  job.successCount = 0;
+  job.failCount = 0;
+  job.failStreak = 0;
+  job.lastRunAt = 0;
+  job.lastRunOk = null;
+  job.lastRunReason = null;
+  job.lastSuccessAt = 0;
+  job.lastFailAt = 0;
+  job.lastResolvedCommand = "";
+  job.updatedAt = nowMs();
+  persist();
+  return { ok: true, job: normalizeJob(job, job) };
+}
+
 export function createCommandGroup(input) {
   loadData();
   if (getGroups().length >= (CFG.MAX_GROUPS ?? 10)) return { ok: false, reason: "maxGroups" };
